@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel Panic | MLSC</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #141642; color: #fdf6e3; text-align: center; padding: 10px;
+    font-family: 'Press Start 2P', monospace; user-select: none; touch-action: none;
+  }
+  h1 { font-size: 20px; color: #ffd6a5; text-shadow: 3px 3px #e5739d; margin: 6px 0 10px; }
+  #hud { display: flex; justify-content: space-between; font-size: 10px; margin: 0 auto 8px; }
+  #hud, #wrap { width: min(100%, 440px, calc((100vh - 230px) * 0.78)); }
+  #lives { color: #ff8fc7; }
+  #wrap { position: relative; margin: 0 auto; border: 4px solid #bde0fe; }
+  #bg { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; }
+  canvas { width: 100%; display: block; image-rendering: pixelated; }
+  #screen {
+    position: absolute; inset: 0; background: rgba(20,22,66,.92);
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    gap: 18px; padding: 16px; font-size: 10px; line-height: 1.8;
+  }
+  button { font-family: inherit; border: 0; cursor: pointer; background: #caffbf; color: #141642; }
+  #start { padding: 14px 20px; font-size: 12px; box-shadow: 4px 4px #5a9e6f; }
+  #pad { display: grid; grid-template-columns: repeat(3, 52px); gap: 5px; justify-content: center; margin-top: 8px; }
+  #pad button { height: 40px; background: #bde0fe; }
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<h1>PIXEL PANIC</h1>
+<div id="hud"><span id="gems"></span><span id="lives"></span><span id="time"></span></div>
+<div id="wrap">
+  <canvas id="game" width="208" height="264"></canvas>
+  <div id="screen">
+    <p id="msg">Grab 9 crystals in 1 minute.<br>Dodge the bugs!<br>Touch the shield to block 1 hit.<br><br>Swipe, arrows or WASD</p>
+    <button id="start">PLAY</button>
+  </div>
+</div>
+<div id="pad">
+  <span></span><button data-d="up">▲</button><span></span>
+  <button data-d="left">◀</button><button data-d="down">▼</button><button data-d="right">▶</button>
+</div>
+
+<script>
+// ===== SETTINGS: change these to make the game easier or harder =====
+const TIME_LIMIT = 60;     // seconds
+const TOTAL_GEMS = 9;
+const LIVES = 5;
+const PLAYER_SPEED = 4.2;  // tiles per second
+const BUG_SPEED = 2.4;
+const BUG_SMARTNESS = 0.45; // 0 = random, 1 = always chases you
+
+// ===== MAZE: # is a wall, . is a path =====
+const MAZE = [
+  "#############",
+  "#...........#",
+  "#.##.###.##.#",
+  "#...........#",
+  "#.#.##.##.#.#",
+  "#.#.......#.#",
+  "#...#.#.#...#",
+  "###.#...#.###",
+  "#.....#.....#",
+  "#.##.###.##.#",
+  "#..#.....#..#",
+  "##.#.#.#.#.##",
+  "#....#.#....#",
+  "#...........#",
+  "#############"
+];
+const T = 16; // tile size in pixels
+const DIRS = { up:[0,-1], down:[0,1], left:[-1,0], right:[1,0] };
+const ctx = document.getElementById("game").getContext("2d");
+const $ = id => document.getElementById(id);
+
+let player, bugs, gem, collected, lives, timeLeft, safeTime, wanted, playing = false, last;
+let shieldItem, shielded;   // the pickup on the map, and whether you are holding it
+
+const isPath = (x, y) => MAZE[y][x] === ".";
+const canGo = (e, d) => d && isPath(e.x + DIRS[d][0], e.y + DIRS[d][1]);
+const makeEntity = (x, y, color) => ({ x, y, dir: null, step: 0, color });
+
+// Where to draw something that is between two tiles
+function pos(e) {
+  const [dx, dy] = e.dir ? DIRS[e.dir] : [0, 0];
+  return [e.x + dx * e.step, e.y + dy * e.step];
+}
+
+function resetPositions() {
+  player = makeEntity(6, 13);
+  bugs = [makeEntity(1, 1, "#d96ba0"), makeEntity(11, 1, "#8f6fd6"), makeEntity(6, 3, "#e8895a")];
+  wanted = null;
+  safeTime = 1.5; // short protection after (re)starting
+}
+
+// One shield per game, placed somewhere away from the player
+function spawnShield() {
+  const spots = [];
+  MAZE.forEach((row, y) => [...row].forEach((c, x) => {
+    if (c === "." && Math.abs(x - player.x) + Math.abs(y - player.y) > 6) spots.push({ x, y });
+  }));
+  shieldItem = spots[Math.floor(Math.random() * spots.length)];
+  shielded = false;
+}
+
+function drawShield() {
+  if (shieldItem) {                                  // pickup waiting on the map
+    const X = shieldItem.x * T, Y = shieldItem.y * T + Math.round(Math.sin(performance.now() / 200));
+    box("#ffffff", X + 2, Y + 1, 12, 9);
+    box("#ffffff", X + 4, Y + 10, 8, 3);
+    box("#ffffff", X + 6, Y + 13, 4, 2);
+    box("#8fe3ff", X + 4, Y + 3, 8, 7);
+    box("#8fe3ff", X + 6, Y + 10, 4, 2);
+    box("#ffdc8a", X + 7, Y + 4, 2, 7);
+    box("#ffdc8a", X + 5, Y + 6, 6, 2);
+  }
+  if (shielded) {                                    // bubble around the player
+    const [x, y] = pos(player);
+    ctx.strokeStyle = "#8fe3ff";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x * T + 8, y * T + 8, 11, 0, 7); ctx.stroke();
+  }
+}
+
+// Put the next crystal far away from the player
+function spawnGem() {
+  const spots = [];
+  MAZE.forEach((row, y) => [...row].forEach((c, x) => {
+    if (c === "." && Math.abs(x - player.x) + Math.abs(y - player.y) > 9) spots.push({ x, y });
+  }));
+  gem = spots[Math.floor(Math.random() * spots.length)];
+  gem.born = performance.now(); // used for the pop-up animation
+}
+
+function move(e, speed, dt, chooseDir) {
+  if (!e.dir) e.dir = chooseDir(e);
+  if (!e.dir) return;
+  e.step += speed * dt;
+  if (e.step >= 1) {          // reached the next tile
+    e.x += DIRS[e.dir][0];
+    e.y += DIRS[e.dir][1];
+    e.step = 0;
+    e.dir = chooseDir(e);
+  }
+}
+
+const playerDir = e => canGo(e, wanted) ? wanted : (canGo(e, e.dir) ? e.dir : null);
+
+function bugDir(e) {
+  const back = { up:"down", down:"up", left:"right", right:"left" }[e.dir];
+  let options = Object.keys(DIRS).filter(d => canGo(e, d));
+  if (options.length > 1) options = options.filter(d => d !== back);
+  if (Math.random() > BUG_SMARTNESS) return options[Math.floor(Math.random() * options.length)];
+  const dist = d => Math.hypot(e.x + DIRS[d][0] - player.x, e.y + DIRS[d][1] - player.y);
+  return options.sort((a, b) => dist(a) - dist(b))[0];
+}
+
+function update(dt) {
+  timeLeft -= dt;
+  safeTime -= dt;
+  move(player, PLAYER_SPEED, dt, playerDir);
+  bugs.forEach(b => move(b, BUG_SPEED, dt, bugDir));
+
+  const [px, py] = pos(player);
+  if (shieldItem && Math.hypot(px - shieldItem.x, py - shieldItem.y) < 0.6) {
+    shieldItem = null;
+    shielded = true;
+  }
+  if (Math.hypot(px - gem.x, py - gem.y) < 0.6) {
+    collected++;
+    if (collected === TOTAL_GEMS) return end(true);
+    spawnGem();
+  }
+  const hit = bugs.some(b => { const [x, y] = pos(b); return Math.hypot(px - x, py - y) < 0.7; });
+  if (hit && safeTime <= 0) {
+    if (shielded) {             // shield takes the hit, once
+      shielded = false;
+      safeTime = 1.5;
+      return;
+    }
+    lives--;
+    if (lives === 0) return end(false);
+    resetPositions();
+  }
+  if (timeLeft <= 0) end(false);
+}
+
+// ===== DRAWING =====
+const box = (color, x, y, w, h) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); };
+
+// Draws pixel art: each letter is one 2x2 pixel
+function sprite(art, colors, x, y) {
+  art.forEach((row, j) => [...row].forEach((c, i) => {
+    if (colors[c]) box(colors[c], Math.round(x * T) + 1 + i * 2, Math.round(y * T) + 1 + j * 2, 2, 2);
+  }));
+}
+const HERO = ["..yyy..", ".yyyyy.", "yyykyy.", "yyyyy..", "yyyy...", ".yyyyy.", "..yyy.."];
+// Ghost art: b = body, w = eye white, k = pupil (1 letter = 1 pixel)
+const BUG = [
+  "....bbbbbb....",
+  "..bbbbbbbbbb..",
+  ".bbbbbbbbbbbb.",
+  ".bwwbbbbwwbbb.",
+  "bwwwwbbwwwwbbb",
+  "bwwkkbbwwkkbbb",
+  "bwwkkbbwwkkbbb",
+  "bbwwbbbbwwbbbb",
+  "bbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbb",
+  "bbb.bbbb.bbbbb",
+  "bb...bb...bb.b"
+];
+
+function drawGhost(b) {
+  const [x, y] = pos(b);
+  const colors = { b: b.color, w: "#ffffff", k: "#141642" };
+  BUG.forEach((row, j) => [...row].forEach((c, i) => {
+    if (colors[c]) box(colors[c], Math.round(x * T) + 1 + i, Math.round(y * T) + 1 + j, 1, 1);
+  }));
+}
+// Crystal art: o = outline, w = shine, l = light, m = medium, d = dark
+const GEM = [
+  "......oo......",
+  ".....owlo.....",
+  "....owwlmo....",
+  "...owwllmmo...",
+  "...owlwlmmo...",
+  "...owlwlmdo...",
+  "...owlwlmdo...",
+  ".oo.olwlmdo.oo",
+  "owloolwlmdoolo",
+  "owlmolwlmdomdo",
+  "owlmdolwmodmdo",
+  ".olmdolwmodmo.",
+  "..olmdowodmo..",
+  "..oooooooooo.."
+];
+// light, medium, dark: one set for each crystal colour
+const GEM_COLORS = [
+  ["#ffd6ea", "#ffa6cf", "#d9749f"], // pastel pink
+  ["#d4f6ff", "#9edcff", "#6c9fe0"], // pastel blue
+  ["#fff6c2", "#ffdc8a", "#e0a35c"], // pastel yellow
+  ["#eadcff", "#c5a8ff", "#8f73d1"]  // pastel purple
+];
+
+function drawGem() {
+  const [l, m, d] = GEM_COLORS[collected % GEM_COLORS.length];
+  const colors = { o:"#3b1030", w:"#ffffff", l, m, d };
+  const age = (performance.now() - gem.born) / 1000;
+  const t = Math.min(age / 0.4, 1);
+  const size = 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;  // grows, overshoots, settles
+  const cx = gem.x * T + T / 2, base = gem.y * T + T;
+  const bob = t === 1 ? Math.round(Math.sin(age * 5) * 1.5) : 0;
+
+  ctx.globalAlpha = 0.45;                 // soft glow and shadow
+  ctx.fillStyle = l;
+  ctx.beginPath(); ctx.arc(cx, base - 8, 11 + Math.sin(age * 6), 0, 7); ctx.fill();
+  ctx.globalAlpha = 1;
+  box("#0b1036", cx - 5, base - 2, 10, 2);
+
+  ctx.save();
+  ctx.translate(cx, base - 2 + bob);
+  ctx.scale(size, size);
+  GEM.forEach((row, j) => [...row].forEach((c, i) => {
+    if (colors[c]) box(colors[c], i - 7, j - GEM.length, 1, 1);
+  }));
+  ctx.restore();
+
+  if (age < 0.5)                          // burst when it pops up
+    for (let i = 0; i < 8; i++) {
+      const r = 6 + age * 36;
+      box(i % 2 ? "#fff" : m, cx + Math.cos(i * 0.785) * r, base - 8 + Math.sin(i * 0.785) * r, 2, 2);
+    }
+  if (Math.floor(age * 3) % 2) {          // twinkle
+    box("#fff", cx + 6, base - 15, 1, 5);
+    box("#fff", cx + 4, base - 13, 5, 1);
+  }
+}
+
+function drawFloor(x, y) {
+  const X = x * T, Y = y * T;
+  box("#141642", X, Y, T, T);                       // night-blue ground
+  if (MAZE[y][x] === ".") box("#b9a4ff", X + 7, Y + 7, 2, 2);
+}
+
+// Leafy hedge on wall tiles. Neighbouring hedges join into one long wall.
+function drawHedge(x, y, walkers) {
+  const wall = (i, j) => MAZE[j] !== undefined && MAZE[j][i] === "#";
+  const up = wall(x, y - 1), down = wall(x, y + 1);
+  const left = wall(x - 1, y), right = wall(x + 1, y);
+  const X = x * T, Y = y * T;
+  const x1 = X + (left ? 0 : 3), x2 = X + T - (right ? 0 : 3);   // gap beside paths
+  const y1 = Y + (up ? 0 : 3), y2 = Y + T - (down ? 0 : 2);
+  const w = x2 - x1, h = y2 - y1;
+
+  box("#8abe74", x1, y1, w, h);                     // leaves
+  if (!up) {                                        // bright grassy top
+    box("#a6ca87", x1, y1, w, 4);
+    for (let i = x1 + 1; i < x2 - 1; i += 4) {
+      box("#a6ca87", i, y1 - 1, 2, 1);              // little tufts
+      box("#a6ca87", i + 1, y1 + 4, 2, 2);
+    }
+  }
+  if (!down) box("#5f9460", x1, y2 - 3, w, 3);      // bottom edge for depth
+
+  for (let i = 0; i < 9; i++) {                     // leaf speckles
+    const lx = X + (i * 7 + x * 5 + y * 3) % 13 + 1;
+    const ly = Y + (i * 5 + x * 3 + y * 7) % 8 + 5;
+    box(i % 2 ? "#bcdb9c" : "#6fa566", lx, ly, 2, 2);
+  }
+
+  // round off the outer corners
+  const corner = (cx, cy, dx, dy) => {
+    box("#141642", cx, cy, dx * 3, dy);
+    box("#141642", cx, cy, dx, dy * 3);
+  };
+  if (!up && !left) corner(x1, y1, 1, 1);
+  if (!up && !right) corner(x2, y1, -1, 1);
+  if (!down && !left) corner(x1, y2, 1, -1);
+  if (!down && !right) corner(x2, y2, -1, -1);
+
+  if ((x * 7 + y * 3) % 11 === 0) {                 // a few flowers
+    box("#f4f0ff", X + 5, Y + 7, 6, 2);
+    box("#f4f0ff", X + 7, Y + 5, 2, 6);
+    box("#fff27a", X + 7, Y + 7, 2, 2);
+  }
+
+  // leaves fly up when someone walks past
+  if (walkers.some(([wx, wy]) => Math.hypot(x - wx, y - wy) < 1.1)) {
+    const time = performance.now() / 1000;
+    for (let i = 0; i < 3; i++)
+      box("#a6ca87", X + 3 + i * 5, Y + 5 - Math.floor(time * 18 + i * 4) % 8, 2, 2);
+  }
+}
+
+// Gate, blossom trees and small flowers around the maze
+function drawDecorations() {
+  // glowing stone gate
+  box("#8f86d6", 90, 238, 28, 26);
+  box("#8f86d6", 94, 233, 20, 5);
+  box("#c9c2ff", 96, 235, 16, 3);
+  box("#2b2f7a", 96, 242, 16, 22);
+  box("#8fd8ff", 99, 246, 10, 18);
+  box("#ffffff", 102, 250 + Math.round(Math.sin(performance.now() / 250)), 4, 14);
+  for (let y = 240; y < 264; y += 7) { box("#5f57a8", 90, y, 6, 1); box("#5f57a8", 112, y, 6, 1); }
+
+  [16, 192].forEach(x => {                          // blossom trees
+    box("#7a4a6a", x - 2, 248, 5, 16);
+    box("#b98ae8", x - 12, 238, 25, 11);
+    box("#b98ae8", x - 8, 234, 17, 19);
+    box("#ffb3de", x - 9, 238, 8, 6);
+    box("#ffb3de", x + 1, 235, 7, 5);
+  });
+
+  [40, 66, 140, 166].forEach(x => {                 // little flowers
+    box("#8abe74", x + 2, 255, 2, 9);
+    box("#f4f0ff", x, 252, 6, 2);
+    box("#f4f0ff", x + 2, 250, 2, 6);
+    box("#ffdc8a", x + 2, 252, 2, 2);
+  });
+  box("#8abe74", 0, 261, 90, 3);                    // ground
+  box("#8abe74", 118, 261, 90, 3);
+}
+
+function draw() {
+  box("#141642", 0, 0, 208, 264);
+  const walkers = [player, ...bugs].map(pos);
+  MAZE.forEach((row, y) => [...row].forEach((c, x) => drawFloor(x, y)));
+  MAZE.forEach((row, y) => [...row].forEach((c, x) => { if (c === "#") drawHedge(x, y, walkers); }));
+  drawDecorations();
+  drawGem();
+  bugs.forEach(drawGhost);
+  if (safeTime <= 0 || Math.floor(safeTime * 8) % 2)  // blink while protected
+    sprite(HERO, { y:"#ff8fab", k:"#141642" }, ...pos(player));
+  drawShield();
+  $("gems").textContent = `💎 ${collected}/${TOTAL_GEMS}`;
+  $("lives").textContent = "Lives " + "♥".repeat(lives) + "♡".repeat(LIVES - lives);
+  $("time").textContent = `⏱ ${Math.max(0, Math.ceil(timeLeft))}`;
+}
+
+// ===== GAME FLOW =====
+function start() {
+  collected = 0; lives = LIVES; timeLeft = TIME_LIMIT;
+  resetPositions();
+  spawnGem();
+  spawnShield();
+  $("screen").style.display = "none";
+  playing = true;
+  last = performance.now();
+  requestAnimationFrame(loop);
+}
+
+function loop(now) {
+  const dt = Math.min((now - last) / 1000, 0.05);
+  last = now;
+  update(dt);
+  draw();
+  if (playing) requestAnimationFrame(loop);
+}
+
+function end(won) {
+  playing = false;
+  $("msg").innerHTML = won
+    ? `YOU WIN!<br><br>Time: ${(TIME_LIMIT - timeLeft).toFixed(1)}s<br>Won at ${new Date().toLocaleTimeString()}<br>Show this to the MLSC team`
+    : `GAME OVER<br><br>You got ${collected} of ${TOTAL_GEMS} crystals`;
+  $("start").textContent = "PLAY AGAIN";
+  setTimeout(() => $("screen").style.display = "flex", 100);
+}
+
+// ===== CONTROLS: keyboard, buttons, swipe =====
+$("start").onclick = start;
+document.addEventListener("keydown", e => {
+  const keys = { ArrowUp:"up", ArrowDown:"down", ArrowLeft:"left", ArrowRight:"right", w:"up", s:"down", a:"left", d:"right" };
+  if (keys[e.key]) { wanted = keys[e.key]; e.preventDefault(); }
+});
+document.querySelectorAll("#pad button").forEach(b => b.onpointerdown = () => wanted = b.dataset.d);
+let sx, sy;
+document.addEventListener("touchstart", e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; });
+document.addEventListener("touchmove", e => {
+  const dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) return;
+  wanted = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
+  sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+});
+
+// ===== BACKGROUND: night sky, moon, clouds, trees and grass =====
+function drawBackground() {
+  const bg = $("bg"), g = bg.getContext("2d");
+  const W = bg.width = Math.ceil(innerWidth / 3);   // small canvas = chunky pixels
+  const H = bg.height = Math.ceil(innerHeight / 3);
+  const rect = (color, x, y, w, h) => { g.fillStyle = color; g.fillRect(x, y, w, h); };
+  const circle = (color, x, y, r) => {
+    for (let j = -r; j <= r; j++) {
+      const half = Math.round(Math.sqrt(r * r - j * j));
+      rect(color, x - half, y + j, half * 2, 1);
+    }
+  };
+
+  const sky = g.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, "#0e1339");
+  sky.addColorStop(1, "#24225c");
+  rect(sky, 0, 0, W, H);
+
+  for (let i = 0; i < 60; i++) {                    // stars
+    const x = (i * 73) % W, y = (i * 131) % H;
+    rect(i % 3 ? "#ffffff" : "#ff9ee5", x, y, 1, 1);
+    if (i % 9 === 0) { rect("#fff", x - 2, y, 5, 1); rect("#fff", x, y - 2, 1, 5); }
+  }
+
+  circle("#ffe97a", W - 16, 18, 9);                 // crescent moon
+  circle("#1a1f5e", W - 12, 15, 8);
+
+  [[14, 24], [W - 30, 55]].forEach(([x, y]) => {    // clouds
+    circle("#b79cff", x, y, 6);
+    circle("#b79cff", x + 8, y - 3, 8);
+    circle("#b79cff", x + 17, y, 6);
+    rect("#b79cff", x - 5, y, 28, 6);
+  });
+
+  [14, W - 14].forEach(x => {                       // blossom trees
+    rect("#6b3a5e", x - 3, H - 45, 6, 30);
+    circle("#c04fe0", x, H - 52, 13);
+    circle("#ff77c8", x - 4, H - 56, 7);
+  });
+
+  rect("#8a3f4f", 0, H - 16, W, 16);                // soil and grass
+  rect("#8abe74", 0, H - 18, W, 5);
+  for (let x = 0; x < W; x += 6) {
+    rect("#a6ca87", x, H - 20, 3, 3);
+    rect("#6b2f45", x + 2, H - 8, 3, 2);
+  }
+}
+drawBackground();
+addEventListener("resize", drawBackground);
+
+// Show the maze behind the start screen
+collected = 0; lives = LIVES; timeLeft = TIME_LIMIT;
+resetPositions(); safeTime = 0; spawnGem(); draw();
+</script>
+</body>
+</html>
