@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PIXEL PANIC 3D — Makeathon 9.0</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Rajdhani:wght@500;600;700&display=swap');
+:root{--blue:#247de5;--navy:#071b36;--cyan:#48d9f4;--gold:#ffd45a;--white:#f5fbff}
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:var(--navy);color:var(--white);font-family:Rajdhani,Arial,sans-serif}
+canvas{display:block}
+#hud{position:fixed;inset:18px 20px auto;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:3;gap:12px}
+.panel{background:rgba(5,25,53,.88);border:2px solid #69baff;box-shadow:5px 5px 0 rgba(0,0,0,.28);padding:12px 16px;min-width:150px}
+.label{font:9px 'Press Start 2P',monospace;color:#9ddcff;margin-bottom:9px}
+.value{font:700 27px Rajdhani,sans-serif;letter-spacing:1px}
+#timer{color:var(--gold)}
+#brand{position:fixed;left:50%;top:19px;transform:translateX(-50%);text-align:center;pointer-events:none;z-index:3;text-shadow:3px 3px #08234a}
+#brand h1{font:15px 'Press Start 2P',monospace;margin:0;color:#fff;line-height:1.8}
+#brand small{font:700 12px Rajdhani,sans-serif;letter-spacing:4px;color:#8edfff}
+#bottom{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:rgba(5,25,53,.86);border:1px solid #4b9ce8;padding:8px 16px;font-weight:700;letter-spacing:1px;color:#d8f3ff;z-index:3;white-space:nowrap}
+#overlay{position:fixed;inset:0;background:rgba(3,16,36,.78);display:flex;align-items:center;justify-content:center;z-index:5}
+.modal{width:min(560px,92vw);padding:30px;background:#09264c;border:3px solid #5bc8ff;box-shadow:10px 10px 0 #031126;text-align:center}
+.modal h2{font:clamp(19px,4vw,28px) 'Press Start 2P',monospace;line-height:1.7;color:#fff;margin:8px 0 18px}
+.modal p{font-size:19px;line-height:1.4;color:#d5efff}
+button{border:0;background:#f5fbff;color:#09264c;padding:15px 25px;font:13px 'Press Start 2P',monospace;cursor:pointer;box-shadow:5px 5px 0 #329ce9;margin-top:12px}
+button:hover{background:#ffe17b;transform:translate(-1px,-1px)}
+#notice{font-size:14px;color:#9ddcff;margin-top:16px}
+@media(max-width:650px){#brand{top:105px}#hud{inset:12px 10px auto}.panel{min-width:105px;padding:9px}.label{font-size:7px}.value{font-size:22px}#bottom{font-size:13px;max-width:94vw;white-space:normal;text-align:center}}
+</style>
+</head>
+<body>
+<div id="hud">
+ <div class="panel"><div class="label">CRYSTALS</div><div class="value"><span id="count">0</span> / 9</div></div>
+ <div class="panel" style="text-align:right"><div class="label">TIME LEFT</div><div class="value" id="timer">30.0</div></div>
+</div>
+<div id="brand"><h1>PIXEL PANIC 3D</h1><small>MAKEATHON 9.0 · EDITION IX</small></div>
+<div id="bottom">WASD / ARROW KEYS &nbsp;·&nbsp; COLLECT ALL 9 CRYSTALS</div>
+<div id="overlay">
+ <div class="modal">
+  <div class="label">MAKEATHON 9.0 PRESENTS</div>
+  <h2 id="modalTitle">PIXEL PANIC 3D</h2>
+  <p id="modalText">Race through the maze, grab all nine crystals and avoid the pixel ghosts. You have 30 seconds. Getting caught costs 3 seconds!</p>
+  <button id="startBtn">START GAME</button>
+  <div id="notice">WASD / ARROW KEYS TO MOVE</div>
+ </div>
+</div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x071b36);
+scene.fog = new THREE.Fog(0x071b36, 17, 39);
+const camera = new THREE.PerspectiveCamera(62, innerWidth/innerHeight, .1, 100);
+const renderer = new THREE.WebGLRenderer({antialias:false});
+renderer.setSize(innerWidth,innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xbdeaff,0x18345b,2.0));
+const keyLight=new THREE.DirectionalLight(0xffffff,2.0); keyLight.position.set(-5,12,7); keyLight.castShadow=true; scene.add(keyLight);
+const blueLight=new THREE.PointLight(0x168cff,22,22); blueLight.position.set(0,5,0); scene.add(blueLight);
+
+const mat=(c,em=0)=>new THREE.MeshStandardMaterial({color:c,roughness:.72,emissive:c,emissiveIntensity:em});
+const floorMat=mat(0xeaf5ff), wallMat=mat(0x267de0,.14), trimMat=mat(0x5bdcff,.35);
+const darkMat=mat(0x09264c), goldMat=mat(0xffd34f,.85), cyanMat=mat(0x41dcf2,.55);
+const floor=new THREE.Mesh(new THREE.BoxGeometry(24,.35,24),floorMat); floor.position.y=-.25; floor.receiveShadow=true; scene.add(floor);
+const grid=new THREE.GridHelper(24,24,0x77bfff,0x9cc9ef); grid.position.y=-.065; scene.add(grid);
+
+// Maze walls: perimeter plus internal segments, with deliberately clear routes.
+const wallRects=[
+ [-12,0,0.5,24],[12,0,0.5,24],[0,-12,24,.5],[0,12,24,.5],
+ [-7,-7,7,.55],[-7,-4,.55,6],[-3,-7,.55,4],[0,-7,6,.55],[3,-4,.55,6],
+ [7,-7,5,.55],[7,-3,.55,5],[4,0,8,.55],[0,3,.55,6],[-4,3,7,.55],
+ [-8,6,.55,5],[-5,8,6,.55],[-1,7,.55,5],[3,8,6,.55],[8,7,.55,5],
+ [-9,0,4,.55],[-7,0,.55,4],[-4,-1,5,.55],[8,1,.55,5],[-1,-2,5,.55]
+];
+const walls=[];
+for(const [x,z,w,d] of wallRects){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,1.45,d),wallMat);m.position.set(x,.52,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);walls.push({x,z,w,d});
+ const cap=new THREE.Mesh(new THREE.BoxGeometry(w+.05,.09,d+.05),trimMat);cap.position.set(x,1.28,z);scene.add(cap);
+}
+function addBlock(x,z,w,d,c=0x123e75){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,.38,d),mat(c));m.position.set(x,-.02,z);scene.add(m);
+}
+addBlock(-10,-10,3,.3);addBlock(10,-10,3,.3);addBlock(-10,10,3,.3);addBlock(10,10,3,.3);
+
+// Player: compact voxel explorer, with a visible face and cyan visor.
+const player=new THREE.Group();scene.add(player);
+const body=new THREE.Mesh(new THREE.BoxGeometry(.62,.72,.52),mat(0x1978df,.12));body.position.y=.53;body.castShadow=true;player.add(body);
+const head=new THREE.Mesh(new THREE.BoxGeometry(.58,.48,.55),mat(0xf4fbff));head.position.y=1.08;head.castShadow=true;player.add(head);
+const visor=new THREE.Mesh(new THREE.BoxGeometry(.43,.14,.045),mat(0x35d9f4,.8));visor.position.set(0,1.1,.29);player.add(visor);
+const foot1=new THREE.Mesh(new THREE.BoxGeometry(.2,.22,.25),darkMat);foot1.position.set(-.17,.11,.02);player.add(foot1);
+const foot2=foot1.clone();foot2.position.x=.17;player.add(foot2);
+player.position.set(-9,0,9);
+
+// Crystals at reachable maze locations.
+const crystalSpots=[[-9,5],[-5,5],[-2,9],[2,5],[6,5],[9,2],[5,-1],[0,-9],[9,-9]];
+const crystals=[];
+for(let i=0;i<9;i++){
+ const g=new THREE.Group();
+ const crystal=new THREE.Mesh(new THREE.OctahedronGeometry(i===8?.48:.36,0),i===8?goldMat:cyanMat);
+ crystal.position.y=.65;crystal.castShadow=true;g.add(crystal);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(i===8?.62:.48,.045,5,12),i===8?goldMat:trimMat);ring.rotation.x=Math.PI/2;ring.position.y=.18;g.add(ring);
+ g.position.set(crystalSpots[i][0],0,crystalSpots[i][1]);scene.add(g);crystals.push({group:g,mesh:crystal,active:true});
+}
+
+// Ghost enemies, simple voxel forms.
+const ghosts=[];
+function makeGhost(color,x,z){
+ const g=new THREE.Group();
+ const dome=new THREE.Mesh(new THREE.SphereGeometry(.42,6,5,0,Math.PI*2,0,Math.PI*.72),mat(color,.25));dome.position.y=.48;g.add(dome);
+ const base=new THREE.Mesh(new THREE.BoxGeometry(.82,.35,.72),mat(color,.2));base.position.y=.32;g.add(base);
+ const eyeMat=mat(0xffffff), pupilMat=mat(0x082448);
+ for(const ex of [-.16,.16]){
+  const eye=new THREE.Mesh(new THREE.BoxGeometry(.14,.18,.06),eyeMat);eye.position.set(ex,.52,.37);g.add(eye);
+  const p=new THREE.Mesh(new THREE.BoxGeometry(.06,.1,.035),pupilMat);p.position.set(ex,.51,.41);g.add(p);
+ }
+ g.position.set(x,0,z);scene.add(g);ghosts.push(g);
+}
+makeGhost(0x2469df,8,-8);makeGhost(0x45c9e8,-8,-8);makeGhost(0x6b78e8,8,8);
+
+const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault()});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let running=false, time=30, collected=0, last=performance.now(), caughtCooldown=0, elapsed=0;
+const countEl=document.getElementById('count'),timerEl=document.getElementById('timer'),overlay=document.getElementById('overlay');
+const modalTitle=document.getElementById('modalTitle'),modalText=document.getElementById('modalText'),startBtn=document.getElementById('startBtn');
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function blocked(x,z){
+ for(const w of walls) if(Math.abs(x-w.x)<w.w/2+.38 && Math.abs(z-w.z)<w.d/2+.38)return true;
+ return false;
+}
+function movePlayer(dt){
+ let dx=0,dz=0;
+ if(keys.w||keys.arrowup)dz-=1;if(keys.s||keys.arrowdown)dz+=1;
+ if(keys.a||keys.arrowleft)dx-=1;if(keys.d||keys.arrowright)dx+=1;
+ const len=Math.hypot(dx,dz);if(len){dx/=len;dz/=len;
+  const speed=5.4;const nx=player.position.x+dx*speed*dt,nz=player.position.z+dz*speed*dt;
+  if(!blocked(nx,player.position.z))player.position.x=nx;
+  if(!blocked(player.position.x,nz))player.position.z=nz;
+  player.rotation.y=Math.atan2(dx,dz);
+  const bob=Math.sin(elapsed*13)*.035;body.position.y=.53+bob;head.position.y=1.08+bob;
+ }
+}
+function finish(win){
+ running=false;overlay.style.display='flex';modalTitle.textContent=win?'CRYSTAL MASTER!':'TIME UP!';
+ modalText.textContent=win?`You collected all 9 crystals in ${(30-time).toFixed(1)} seconds. The maze is yours!`:`You collected ${collected}/9 crystals. Give it another run and beat the clock!`;
+ startBtn.textContent='PLAY AGAIN';
+}
+function reset(){
+ time=30;collected=0;countEl.textContent='0';timerEl.textContent='30.0';player.position.set(-9,0,9);
+ crystalSpots.forEach((p,i)=>{crystals[i].active=true;crystals[i].group.visible=true});
+ ghosts[0].position.set(8,0,-8);ghosts[1].position.set(-8,0,-8);ghosts[2].position.set(8,0,8);
+ caughtCooldown=0;elapsed=0;running=true;overlay.style.display='none';last=performance.now();
+}
+startBtn.addEventListener('click',reset);
+function update(dt){
+ elapsed+=dt;time-=dt;caughtCooldown=Math.max(0,caughtCooldown-dt);
+ movePlayer(dt);
+ crystals.forEach(c=>{if(!c.active)return;c.group.rotation.y+=dt*1.7;c.mesh.position.y=.65+Math.sin(elapsed*3+c.group.position.x)*.1;
+  if(player.position.distanceTo(c.group.position)<.85){c.active=false;c.group.visible=false;collected++;countEl.textContent=collected;if(collected===9){finish(true)}}
+ });
+ ghosts.forEach((g,i)=>{
+  const target=player.position.clone().sub(g.position);target.y=0;const dist=target.length();
+  if(dist>.001){target.normalize();const speed=1.25+i*.16;const nx=g.position.x+target.x*speed*dt,nz=g.position.z+target.z*speed*dt;
+   if(!blocked(nx,g.position.z))g.position.x=nx;if(!blocked(g.position.x,nz))g.position.z=nz;
+  }
+  g.position.y=.05+Math.sin(elapsed*5+i)*.07;
+  if(dist<.9&&caughtCooldown<=0){time=Math.max(0,time-3);caughtCooldown=2.2;g.position.x+=(g.position.x-player.position.x)*1.1;g.position.z+=(g.position.z-player.position.z)*1.1;}
+ });
+ timerEl.textContent=Math.max(0,time).toFixed(1);
+ if(time<=0)finish(false);
+}
+function animate(now){
+ requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.04);last=now;
+ if(running)update(dt);
+ // Smooth third-person chase camera, slightly elevated.
+ const desired=new THREE.Vector3(player.position.x,player.position.y+5.4,player.position.z+8.2);
+ camera.position.lerp(desired,.09);camera.lookAt(player.position.x,player.position.y+.65,player.position.z-1.2);
+ blueLight.position.set(player.position.x,4,player.position.z);
+ renderer.render(scene,camera);
+}
+requestAnimationFrame(animate);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body>
+</html>
