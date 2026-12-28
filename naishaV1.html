@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pixel Panic | MLSC</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0e1339;color:#fdf6e3;text-align:center;padding:10px;font-family:'Press Start 2P',monospace;user-select:none;touch-action:none;transition:background 1s;min-height:100vh}
+h1{font-size:20px;color:#ffd6a5;text-shadow:3px 3px #e5739d;margin:6px 0 10px}
+#hud,#wrap{width:min(100%,440px,max(280px,calc((100vh - 300px)*.8)));margin:0 auto}
+#hud{display:flex;justify-content:space-between;font-size:9px;margin-bottom:8px}
+#wrap{position:relative;border:4px solid #bde0fe}
+canvas{width:100%;display:block;image-rendering:pixelated}
+#screen{position:absolute;inset:0;background:rgba(14,19,57,.93);display:flex;flex-direction:column;justify-content:safe center;align-items:center;gap:10px;padding:10px;font-size:9px;line-height:1.8;overflow:auto}
+input,button{font-family:inherit;border:0}
+input{padding:9px;width:190px;text-align:center;user-select:text}
+button{cursor:pointer;background:#caffbf;color:#141642}
+#start{padding:12px 18px;box-shadow:4px 4px #5a9e6f}
+ol{list-style-position:inside;color:#ffd6a5;font-size:8px}
+#pad{display:grid;grid-template-columns:repeat(3,52px);gap:5px;justify-content:center;margin-top:8px}
+#pad button{height:40px;background:#bde0fe}
+:root{--bg:#0e1339}
+body{background:radial-gradient(circle at 25% 15%,#4b3f9a,transparent 60%),var(--bg);overflow-x:hidden}
+.kicker{font:700 12px system-ui;letter-spacing:4px;margin-top:4px}
+h1{font-size:clamp(24px,7vw,40px);animation:bob 2.4s ease-in-out infinite}
+.sub{font:15px system-ui;margin-bottom:12px}
+#hud{gap:10px}#hud div{flex:1;background:#2c3477;border:1px solid #7f91e0;border-radius:14px;padding:9px 2px;box-shadow:0 4px #0006;font:700 11px system-ui}
+#hud span{display:block;font:13px 'Press Start 2P',monospace;color:#ffdc8a;margin-top:7px}#hud #lives{color:#ff8fc7}#hud #time{color:#a5f3fc}
+#wrap{border-radius:18px;overflow:hidden;box-shadow:0 0 30px #a5b4fc66}
+#screen{font:14px/1.5 system-ui}
+.gem{font-size:44px;animation:bob 1.4s ease-in-out infinite}
+h2{font:18px 'Press Start 2P',monospace;color:#ffe9a8;margin:6px 0}
+.powers{display:flex;gap:8px;font:700 11px system-ui}.powers b{background:#2c3477;border-radius:10px;padding:7px 9px;animation:bob 2s ease-in-out infinite}.powers b:nth-child(2){animation-delay:.3s}.powers b:nth-child(3){animation-delay:.6s}
+#start{font:800 16px system-ui;border-radius:12px;padding:13px 30px;animation:glow 1.5s infinite}#start:hover{transform:scale(1.07)}
+.spark{position:fixed;bottom:-20px;z-index:-1;animation:rise linear infinite;opacity:.6}
+@keyframes bob{50%{transform:translateY(-6px)}}
+@keyframes glow{50%{box-shadow:0 0 22px #caffbf}}
+@keyframes rise{to{transform:translateY(-110vh) rotate(360deg)}}
+#hud,#wrap{width:min(100%,calc((100vh - 100px)*.866));min-width:min(100%,320px)}
+#hud div{padding:6px 2px}#hud span{margin-top:4px}
+#screen{position:fixed;inset:0;z-index:5;padding:24px 16px;gap:14px;font-size:17px;background:radial-gradient(circle at 30% 20%,#4b3f9a,#0e1339 70%)}
+#screen h1{font-size:clamp(28px,8vw,64px);margin:0}#screen h2{font-size:clamp(16px,4vw,26px)}
+.sub{margin:0}.gem{font-size:60px}.powers{font-size:14px;gap:14px}.powers b{padding:12px 16px;border:1px solid #7f91e0}
+#name{width:240px;padding:12px;border-radius:10px}#start{font-size:20px;padding:16px 48px}ol{font-size:10px;line-height:2}
+@media (pointer:fine){#pad{display:none}}
+@media (pointer:coarse){#hud,#wrap{width:min(100%,calc((100vh - 200px)*.866))}}
+</style></head><body>
+<div id="hud"><div>CRYSTALS<span id="gems"></span></div><div>HEARTS<span id="lives"></span></div><div>TIME LEFT<span id="time"></span></div></div>
+<div id="wrap"><canvas id="game" width="208" height="240"></canvas>
+<div id="screen"><div class="kicker">MLSC ARCADE</div>
+<h1>PIXEL PANIC</h1>
+<p class="sub">Crystal Run: collect, dodge, survive!</p>
+<div class="gem">💎</div><div id="msg"><h2>READY, RUNNER?</h2>Collect all 9 crystals before the timer ends.<br>Avoid the bugs and grab the powers!</div>
+<div class="powers"><b>🛡️ Shield</b><b>❄️ Freeze</b><b>⚡ Turbo</b></div>
+<input id="name" maxlength="10" placeholder="YOUR NAME" autocomplete="off"><button id="start">PLAY</button><ol id="board"></ol></div></div>
+<div id="pad"><span></span><button data-d="up">▲</button><span></span><button data-d="left">◀</button><button data-d="down">▼</button><button data-d="right">▶</button></div>
+<script>
+// Settings
+const TIME=60, GEMS=9, LIVES=3, SPEED=4.2;
+// Bugs ramp from the first value to the second as time runs out
+const BUG_SPEED=[2.3,3.4], SMART=[0.35,0.7], GEM_LIFE=8;
+const ramp=([a,b])=>a+(b-a)*Math.min(1,(TIME-left)/TIME);
+// Powers: 0 shield, 1 freeze, 2 turbo
+const POW=[["SHIELD UP!","#8fe3ff","🛡️"],["BUGS FROZEN!","#d6f4ff","❄️"],["TURBO!","#ffe45e","⚡"]];
+const DROPS=[[46,1],[32,2],[18,1]];
+let frozen=0,turbo=0,drop=0,parts=[];
+function burst(x,y,c){for(let i=0;i<18;i++){const a=i*.349,v=30+Math.random()*50;parts.push({x:x*16+8,y:y*16+8,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:.7,c})}}
+function grab(t){if(t===0)shield=true;if(t===1)frozen=4;if(t===2)turbo=5;say(POW[t][0]);burst(item.x,item.y,POW[t][1]);[660,880,1100].forEach((f,i)=>setTimeout(()=>beep(f),i*80))}
+let gemT=GEM_LIFE,shake=0;
+const MAZE=["#############","#...........#","#.##.###.##.#","#...........#","#.#.##.##.#.#","#.#.......#.#","#...#.#.#...#","###.#...#.###","#.....#.....#","#.##.###.##.#","#..#.....#..#","##.#.#.#.#.##","#....#.#....#","#...........#","#############"];
+const D={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+const $=id=>document.getElementById(id), ctx=$("game").getContext("2d");
+const box=(c,x,y,w,h)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
+// Looks: [background, floor, hedge, hedge top]
+const THEMES=[["#0e1339","#141642","#6fa566","#a6ca87"],["#3b1450","#261238","#b266ad","#e6a4d3"],["#0b4650","#0a2b38","#46a894","#8fe0c8"],["#5c261f","#331620","#d0814a","#f6c27e"],["#1c3570","#122152","#668fd0","#b3cdfa"],["#3a2270","#1a1040","#8d72d0","#cbb8ff"],["#14492f","#0c2a20","#9aad3c","#dbe884"],["#6a1c4a","#2b0d2c","#e07f99","#ffc4d0"]];
+const CRYSTALS=["#ffa6cf","#9edcff","#ffdc8a","#c5a8ff","#8ff0a0","#ffab73","#ff6b7d","#54e6dc","#ffe45e"];
+const BUGS=[[1,1,"#ff6fae","#a3265f"],[11,1,"#a988f5","#4f2f99"],[1,13,"#ff9752","#a84a12"],[11,13,"#4fd1c5","#167a70"]];
+
+let player,bugs=[],gem,item,shield,got=0,lives=LIVES,left=TIME,safe=0,want,playing=false,last,note="",noteT=0,refill,scores=[];
+try{scores=JSON.parse(localStorage.getItem("pixelPanic2"))||[]}catch(e){}
+const theme=()=>THEMES[got<2?0:(got-1)%THEMES.length];
+const open=(x,y)=>MAZE[y][x]===".";
+const can=(e,d)=>d&&open(e.x+D[d][0],e.y+D[d][1]);
+const pos=e=>e.dir?[e.x+D[e.dir][0]*e.step,e.y+D[e.dir][1]*e.step]:[e.x,e.y];
+const ent=(x,y)=>({x,y,dir:null,step:0,wait:0});
+
+let audio,lastTick;
+function beep(f,l=.12){try{audio=audio||new AudioContext();const o=audio.createOscillator(),g=audio.createGain();o.type="square";o.frequency.value=f;g.gain.value=.05;o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+l)}catch(e){}}
+const say=t=>{note=t;noteT=1.6};
+
+const count=()=>left>45?1:left>30?2:left>15?3:4;
+function addBug(){
+  const i=bugs.length;let [x,y]=BUGS[i];
+  if(Math.abs(x-player.x)+Math.abs(y-player.y)<8){x=player.x<6?11:1;y=player.y<7?13:1}
+  bugs.push({...ent(x,y),wait:1.5,i});
+}
+function reset(){player=ent(6,13);bugs=[];while(bugs.length<count())addBug();want=null;safe=1.5}
+function spot(min){
+  const s=[];MAZE.forEach((r,y)=>[...r].forEach((c,x)=>{if(c==="."&&Math.abs(x-player.x)+Math.abs(y-player.y)>min)s.push({x,y})}));
+  return s[Math.random()*s.length|0];
+}
+function move(e,v,dt,pick){
+  if(!e.dir)e.dir=pick(e);if(!e.dir)return;
+  e.step+=v*dt;
+  if(e.step>=1){e.x+=D[e.dir][0];e.y+=D[e.dir][1];e.step=0;e.dir=pick(e)}
+}
+const mine=e=>can(e,want)?want:can(e,e.dir)?e.dir:null;
+function chase(e){
+  const back={up:"down",down:"up",left:"right",right:"left"}[e.dir];
+  let o=Object.keys(D).filter(d=>can(e,d));if(o.length>1)o=o.filter(d=>d!==back);
+  if(Math.random()>ramp(SMART))return o[Math.random()*o.length|0];
+  const far=d=>Math.hypot(e.x+D[d][0]-player.x,e.y+D[d][1]-player.y);
+  return o.sort((a,b)=>far(a)-far(b))[0];
+}
+function update(dt){
+  const was=left;left-=dt;safe-=dt;noteT-=dt;
+  if(bugs.length<count()){addBug();say("NEW BUG!");beep(160,.3)}
+  if(was>20&&left<=20)say("BUGS ARE ANGRY!");
+  if(was>10&&left<=10){say("FANGS OUT!");beep(110,.4)}
+  gemT-=dt;shake-=dt;
+  if(gemT<=0){gem=spot(6);gemT=GEM_LIFE;say("CRYSTAL JUMPED!");beep(240)}
+  frozen-=dt;turbo-=dt;
+  move(player,turbo>0?5.8:SPEED,dt,mine);
+  if(turbo>0){const [tx,ty]=pos(player);parts.push({x:tx*16+8,y:ty*16+8,vx:0,vy:0,life:.3,c:"#ffe45e"})}
+  bugs.forEach(b=>{b.wait-=dt;if(b.wait<=0&&frozen<=0)move(b,ramp(BUG_SPEED),dt,chase)});
+  const [px,py]=pos(player),near=(x,y,r)=>Math.hypot(px-x,py-y)<r;
+  if(drop<DROPS.length&&left<=DROPS[drop][0]){item={...spot(4),t:DROPS[drop++][1]};say("POWER DROP!")}
+  if(item&&near(item.x,item.y,.6)){grab(item.t);item=null}
+  if(near(gem.x,gem.y,.6)){got++;burst(gem.x,gem.y,CRYSTALS[got%9]);beep(500+got*60);if(got===GEMS)return end(true);gem=spot(8);gemT=GEM_LIFE}
+  if(safe<=0&&frozen<=0&&bugs.some(b=>b.wait<=0&&near(...pos(b),.7))){
+    beep(90,.3);safe=1.5;shake=.4;
+    if(shield)shield=false;else if(--lives===0)return end(false);else reset();
+  }
+  if(left<=0)end(false);
+}
+function ghost(b){
+  const [x,y]=pos(b),X=x*16+1,Y=y*16+1,angry=playing&&left<=20,color=playing&&frozen>0?"#bfe9ff":BUGS[b.i][angry?3:2];
+  ctx.globalAlpha=b.wait>0?.45:1;
+  box(color,X+3,Y,8,2);box(color,X+1,Y+2,12,2);box(color,X,Y+4,14,8);
+  [0,5,11].forEach(i=>box(color,X+i,Y+12,3,2));
+  [2,8].forEach(i=>{box(angry?"#ffe14d":"#fff",X+i,Y+3,4,4);box(angry?"#e0002a":"#141642",X+i+1,Y+4,2,2)});
+  if(angry){box("#000",X+2,Y+2,4,1);box("#000",X+8,Y+2,4,1)}
+  if(playing&&left<=10){
+    box("#2a0010",X+2,Y+8,10,5);
+    [2,5,9].forEach(i=>{box("#fff",X+i,Y+8,3,1);box("#fff",X+i+1,Y+9,1,2)});
+    [4,8].forEach(i=>box("#fff",X+i,Y+11,1,2));
+  }
+  ctx.globalAlpha=1;
+}
+function draw(){
+  const [bg,floor,hedge,top]=theme(),now=performance.now();
+  document.body.style.setProperty("--bg",bg);
+  MAZE.forEach((r,y)=>[...r].forEach((c,x)=>{
+    const X=x*16,Y=y*16;box(floor,X,Y,16,16);
+    if(c==="#"){box(hedge,X+1,Y+1,14,14);box(top,X+1,Y+1,14,4);box(top,X+4,Y+9,2,2);box(top,X+10,Y+7,2,2);
+      if((x*7+y*3)%11===0){box("#fff",X+5,Y+8,6,2);box("#fff",X+7,Y+6,2,6);box("#ffe45e",X+7,Y+8,2,2)}}
+    else box("#b9a4ff",X+7,Y+7,2,2);
+  }));
+  const gx=gem.x*16+8,gy=gem.y*16+8+Math.round(Math.sin(now/200)*1.5);
+  if(!playing||gemT>2||Math.floor(gemT*8)%2)for(let j=-7;j<=7;j++){const w=7-Math.abs(j);box(CRYSTALS[got%9],gx-w,gy+j,w*2+1,1)}
+  box("#fff",gx-3,gy-3,2,4);
+  const danger=playing&&left<=10;
+  $("wrap").style.borderColor=danger&&Math.floor(now/250)%2?"#ff3b5c":"#bde0fe";
+  $("game").style.transform=playing&&shake>0?`translateX(${Math.sin(now/20)*5}px)`:"";
+  if(danger&&Math.floor(left*2)!==lastTick){lastTick=Math.floor(left*2);beep(880,.04)}
+  if(item){const X=item.x*16+8,Y=item.y*16+8;ctx.globalAlpha=.4;ctx.fillStyle=POW[item.t][1];ctx.beginPath();ctx.arc(X,Y,10+Math.sin(now/150)*3,0,7);ctx.fill();ctx.globalAlpha=1;ctx.font="11px system-ui";ctx.textAlign="center";ctx.fillText(POW[item.t][2],X,Y+4)}
+  bugs.forEach(ghost);
+  const [x,y]=pos(player),px=x*16+8,py=y*16+8;
+  if(safe<=0||Math.floor(safe*8)%2){
+    ctx.fillStyle="#ffe45e";ctx.beginPath();ctx.moveTo(px,py);
+    const a={right:0,down:1.57,left:3.14,up:4.71}[player.dir]||0,m=.1+Math.abs(Math.sin(now/90))*.6;
+    ctx.arc(px,py,7,a+m,a-m+6.283);ctx.fill();
+  }
+  if(shield){ctx.strokeStyle="#8fe3ff";ctx.lineWidth=2;ctx.beginPath();ctx.arc(px,py,11,0,7);ctx.stroke()}
+  parts=parts.filter(q=>(q.life-=.016)>0);
+  parts.forEach(q=>{q.x+=q.vx*.016;q.y+=q.vy*.016;ctx.globalAlpha=Math.min(1,q.life*2);box(q.c,q.x-1,q.y-1,3,3)});ctx.globalAlpha=1;
+  if(playing&&frozen>0){box("rgba(150,220,255,.14)",0,0,208,240);box("#d6f4ff",0,0,208*frozen/4,4)}
+  if(playing&&turbo>0)box("#ffe45e",0,236,208*turbo/5,4);
+  if(playing&&noteT>0){box("rgba(0,0,0,.75)",0,108,208,22);ctx.fillStyle="#fff27a";ctx.font="8px 'Press Start 2P',monospace";ctx.textAlign="center";ctx.fillText(note,104,123)}
+  $("gems").textContent=`${got}/${GEMS}`;
+  $("lives").textContent="♥".repeat(lives)+"♡".repeat(LIVES-lives);
+  $("time").textContent=`${Math.max(0,Math.ceil(left))}s`;
+}
+function board(){$("board").replaceChildren(...scores.slice(0,5).map(p=>{const li=document.createElement("li");li.textContent=`${p.name} ${p.score}`;return li}))}
+function start(){
+  if(playing)return;
+  $("name").blur();$("start").blur();
+  gemT=GEM_LIFE;shake=0;frozen=turbo=drop=0;parts=[];got=0;lives=LIVES;left=TIME;shield=refill=false;reset();gem=spot(8);item={...spot(5),t:0};say("GO!");
+  $("screen").style.display="none";playing=true;last=performance.now();requestAnimationFrame(loop);
+}
+function loop(now){
+  const dt=Math.max(0,Math.min((now-last)/1000,.05));last=now;
+  update(dt);draw();if(playing)requestAnimationFrame(loop);
+}
+function end(won){
+  playing=false;
+  const score=got*100+(won?Math.floor(left)*20+lives*50:0),name=$("name").value.trim()||`PLAYER ${scores.length+1}`;
+  scores.push({name,score});scores.sort((a,b)=>b.score-a.score);
+  try{localStorage.setItem("pixelPanic2",JSON.stringify(scores))}catch(e){}
+  board();beep(won?1040:120,.5);
+  $("msg").innerHTML=won?`<h2>YOU WIN!</h2>Score: ${score}<br>Time: ${(TIME-left).toFixed(1)}s<br>Won at ${new Date().toLocaleTimeString()}<br>Show this to the MLSC team`:`<h2>GAME OVER</h2>${got} of ${GEMS} crystals<br>Score: ${score}`;
+  $("start").textContent="PLAY AGAIN";$("name").value="";
+  setTimeout(()=>$("screen").style.display="flex",100);
+}
+$("start").onclick=start;
+document.addEventListener("keydown",e=>{
+  if(e.target.id==="name"){if(e.key==="Enter")start();return}
+  const k={arrowup:"up",arrowdown:"down",arrowleft:"left",arrowright:"right",w:"up",s:"down",a:"left",d:"right"}[e.key.toLowerCase()];
+  if(k){want=k;e.preventDefault()}
+});
+document.querySelectorAll("#pad button").forEach(b=>b.onpointerdown=()=>want=b.dataset.d);
+let sx,sy;
+document.addEventListener("touchstart",e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY});
+document.addEventListener("touchmove",e=>{
+  const t=e.touches[0],dx=t.clientX-sx,dy=t.clientY-sy;
+  if(Math.max(Math.abs(dx),Math.abs(dy))<20)return;
+  want=Math.abs(dx)>Math.abs(dy)?(dx>0?"right":"left"):(dy>0?"down":"up");sx=t.clientX;sy=t.clientY;
+});
+for(let i=0;i<14;i++){const e=document.createElement("i");e.className="spark";e.textContent=i%3?"✦":"💎";e.style.cssText=`left:${i*7+2}%;animation-duration:${8+i%5*2}s;animation-delay:-${i}s`;document.body.append(e)}
+reset();safe=0;gem=spot(8);board();draw();
+</script></body></html>
