@@ -1,10 +1,9 @@
-const screenEl=$('#screen'),dialog=$('dialog'),pad=n=>String(n).padStart(6,'0');
+const screenEl=$('#screen'),dialog=$('dialog');
 const primary=(label,action)=>'<button class="primary" data-do="'+action+'"><i class="tri"></i>'+label+'</button>';
 const link=(label,action)=>'<button class="link" data-do="'+action+'">'+label+'</button>';
 function page(html,game=false){
  dialog.close();document.body.classList.toggle('playing',game);
  $('#pause').hidden=$('#hud').hidden=$('footer').hidden=!game;
- $('#best').hidden=game;$('#record').textContent=pad(bestScore);
  screenEl.innerHTML=html?'<section>'+html+'</section>':'';
 }
 function menu(){
@@ -50,16 +49,13 @@ function audioSettings(){
  popup('SOUND','<button data-do="music">Music　<strong>'+(music?'ON':'OFF')+'</strong></button><button data-do="sfx">SFX　　 <strong>'+(sfx?'ON':'OFF')+'</strong></button>'+primary('DONE','close'))
 }
 function result(){
- if(round.score>bestScore){
-  bestScore=round.score;save('bestScore',bestScore)
- }
  const win=state==='WON';
- page('');screenEl.innerHTML='<section class="result"><h1 style="color:'+(win?'var(--ice)':'var(--pink)')+'">'+(win?'YOU SURVIVED THE PANIC!':'THE PANIC GOT YOU!')+'</h1><b>'+pad(round.score)+'</b><p>CRYSTALS　'+(round.taken)+' / 9</p>'+primary('Play Again','begin')+link('Main Menu','menu')+'</section>';
+ page('');screenEl.innerHTML='<section class="result"><h1 style="color:'+(win?'var(--ice)':'var(--pink)')+'">'+(win?'YOU WON!':'YOU LOST!')+'</h1><b>'+round.taken+' / 9 GEMS</b><p>'+(win?'ALL GEMS COLLECTED':round.time>=60?'TIME IS UP':'CAUGHT BY A GUARDIAN')+'</p>'+primary('Play Again','begin')+link('Main Menu','menu')+'</section>';
 }
 function label(q,s){let el=$(q);if(el.textContent!==s)el.textContent=s}
 function hud(r){
  let lv=difficulty(r.time).level;
- label('#clock','◷ '+Math.ceil(60-r.time)+'s');label('#count','◆ '+(r.taken)+'/9');label('#points',pad(r.score));
+ label('#clock','◷ '+Math.ceil(60-r.time)+'s');label('#count','◆ '+(r.taken)+'/9');
  label('#level',['01 · WARMUP','02 · HUNT','03 · AMBUSH','04 · PANIC MODE'][lv]);
  $('#clock').style.color=$('#level').style.color=lv===3?'#ff497d':'';
  label('#ability',choice<2?heroes[choice][0]:(choice===2?'BOOST ':'PHASE ')+(r.p.active?'ACTIVE':r.p.cool?Math.ceil(r.p.cool)+'s':'[SPACE]'))

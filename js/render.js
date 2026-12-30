@@ -117,10 +117,6 @@ function render(t){
  sprite(g,p.type,p.x*u,p.y*u,u*(1.04+p.flash)*(state==='LOST'?Math.max(0,1-r.end*2):1),tm,p.d,p.moving);g.globalAlpha=1;
  }
  for(let b of r.particles){g.globalAlpha=Math.min(1,b.life*2);g.fillStyle=b.color;g.fillRect(b.x*u,b.y*u,u*.11,u*.11)}g.globalAlpha=1;
- g.textAlign='center';g.fillStyle='white';
- if(r.time-r.last<.8){
-  g.font='bold '+Math.max(12,u*.5)+'px monospace';g.fillText('+'+r.combo*100+(r.combo>1?' ×'+r.combo:''),p.x*u,(p.y-.6-r.time+r.last)*u)
- }
  g.restore();
  if(state==='READY_COUNTDOWN'||(r.time>=45&&r.time<46)){
   g.font='bold '+(state==='READY_COUNTDOWN'?u*(1.2+r.ready%1*.4):u*1.45)+'px monospace';

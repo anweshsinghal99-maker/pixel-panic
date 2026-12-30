@@ -19,10 +19,10 @@ function collect(r){
  for(const n of r.gems){
   const [x,y]=point(n);
   if(Math.hypot(r.p.x-x,r.p.y-y)>.55)continue;
-  r.pickup=[x,y];r.gems.delete(n);r.taken++;launch(r);r.combo=r.time-r.last<4?r.combo+1:1;r.last=r.time;
-  r.score+=100*r.combo;r.p.flash=.24;r.shake=.1;
-  burst(r,x,y,'#62ffff');fx('gem',r.combo);
-  if(r.taken===9){r.score+=Math.ceil(60-r.time)*10;finish(true)}
+  r.pickup=[x,y];r.gems.delete(n);r.taken++;launch(r);r.last=r.time;
+  r.p.flash=.24;r.shake=.1;
+  burst(r,x,y,'#62ffff');fx('gem');
+  if(r.taken===9){finish(true)}
  }
 }
 function collision(r){
