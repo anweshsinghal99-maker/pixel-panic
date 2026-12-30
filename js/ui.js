@@ -4,7 +4,7 @@ const link=(label,action)=>'<button class="link" data-do="'+action+'">'+label+'<
 function page(html,game=false){
  dialog.close();document.body.classList.toggle('playing',game);
  $('#pause').hidden=$('#hud').hidden=$('footer').hidden=!game;
- $('#best').hidden=game;$('#record').textContent=pad(scores[0]?.score||0);
+ $('#best').hidden=game;$('#record').textContent=pad(bestScore);
  screenEl.innerHTML=html?'<section>'+html+'</section>':'';
 }
 function menu(){
@@ -49,21 +49,12 @@ function audioSettings(){
  pause();audioIcon();
  popup('SOUND','<button data-do="music">Music　<strong>'+(music?'ON':'OFF')+'</strong></button><button data-do="sfx">SFX　　 <strong>'+(sfx?'ON':'OFF')+'</strong></button>'+primary('DONE','close'))
 }
-function board(){
- popup('LOCAL TOP 5',scores.map(({name,score},i)=>'<strong>0'+(i+1)+'　'+name+'　'+pad(score)+'</strong>').join('')||'<p>Play a round to set a score.</p>');
- dialog.insertAdjacentHTML('beforeend',link('Close','close'))
-}
 function result(){
+ if(round.score>bestScore){
+  bestScore=round.score;save('bestScore',bestScore)
+ }
  const win=state==='WON';
  page('');screenEl.innerHTML='<section class="result"><h1 style="color:'+(win?'var(--ice)':'var(--pink)')+'">'+(win?'YOU SURVIVED THE PANIC!':'THE PANIC GOT YOU!')+'</h1><b>'+pad(round.score)+'</b><p>CRYSTALS　'+(round.taken)+' / 9</p>'+primary('Play Again','begin')+link('Main Menu','menu')+'</section>';
- if(round.score>(scores[4]?.score??0)){
-  popup(round.score>(scores[0]?.score||0)?'NEW BEST!':'TOP FIVE!','<label for="initials">ENTER INITIALS</label><input id="initials" maxlength="3" autocomplete="off" placeholder="AAA">'+primary('SAVE','submit')+link('Skip','close'));$('#initials').focus()
- }
-}
-function submit(){
- const name=($('#initials').value.toUpperCase().replace(/[^A-Z0-9]/g,'')||'AAA').slice(0,3);
- scores.push({name,score:round.score});scores.sort((a,b)=>b.score-a.score);scores.length=Math.min(5,scores.length);
- save('scores',scores);$('#record').textContent=pad(scores[0].score);dialog.close()
 }
 function label(q,s){let el=$(q);if(el.textContent!==s)el.textContent=s}
 function hud(r){
@@ -73,7 +64,7 @@ function hud(r){
  $('#clock').style.color=$('#level').style.color=lv===3?'#ff497d':'';
  label('#ability',choice<2?heroes[choice][0]:(choice===2?'BOOST ':'PHASE ')+(r.p.active?'ACTIVE':r.p.cool?Math.ceil(r.p.cool)+'s':'[SPACE]'))
 }
-const actions={select,menu,pick,start,begin,help:()=>help(),pause,resume,close:closeBox,sound:audioSettings,audio:audioSettings,best:board,submit,
+const actions={select,menu,pick,start,begin,help:()=>help(),pause,resume,close:closeBox,sound:audioSettings,audio:audioSettings,
  music(){music=!music;save('music',music);audioSettings()},
  sfx(){sfx=!sfx;save('sfx',sfx);audioSettings()},
  ability(){if(state==='PLAYING')activate(round.p)}};
@@ -86,8 +77,7 @@ const keys={arrowright:0,d:0,arrowdown:1,s:1,arrowleft:2,a:2,arrowup:3,w:3};
 window.addEventListener('keydown',e=>{
  let k=e.key.toLowerCase(),d=keys[k];
  if(dialog.open){
-  if(k==='enter'&&e.target.id==='initials')submit();
-  else if(k==='p'&&state==='PAUSED'&&!e.repeat)resume();
+  if(k==='p'&&state==='PAUSED'&&!e.repeat)resume();
   return
  }
  if(e.repeat)return;

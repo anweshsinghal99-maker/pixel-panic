@@ -11,7 +11,7 @@ button:hover{color:var(--ice);transform:translateY(-2px)}button:active{transform
 header{position:fixed;top:clamp(12px,3.6vh,42px);left:3.5%;right:3.5%;display:flex;align-items:center;gap:10px;z-index:2;pointer-events:none}
 header button{pointer-events:auto;display:flex;align-items:center;justify-content:center;font-size:17px}
 svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
-#best{gap:12px;margin-right:auto;text-align:left;color:#ffda51}#best span{color:#aca6cf;font-size:12px;letter-spacing:2px}#record{display:block;color:white;font-size:18px;margin-top:2px}
+#best{display:flex;align-items:center;gap:12px;margin-right:auto;text-align:left;color:#ffda51}#best span{color:#aca6cf;font-size:12px;letter-spacing:2px}#record{display:block;color:white;font-size:18px;margin-top:2px}
 .icon,#pause{background:#110e2be6;border:1px solid #4b4272;border-radius:12px;width:44px;height:44px}
 #pause{margin-left:auto}#pause:hover,.icon:hover{border-color:var(--ice)}
 .mascot{width:calc(var(--unit)*30);height:calc(var(--unit)*16);margin-bottom:calc(var(--unit)*1.4);filter:drop-shadow(0 0 16px #ffc43144)}
