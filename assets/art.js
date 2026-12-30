@@ -52,7 +52,7 @@ const drone=[
 '    bbbbbbbbb    '];
 function sprite(g,type,x,y,size,t,d=0,moving=false){
  const enemy=type>=4,pal=enemy?
- [['#ff395c','#a7064a','#ffa090'],['#b055ff','#6223c4','#edafff'],['#18ddeb','#0974c3','#9affff']][type-4]:
+ [['#ff395c','#a7064a','#ffa090'],['#b055ff','#6223c4','#edafff'],['#18ddeb','#0974c3','#9affff'],['#ff862b','#ba3818','#ffe590']][type-4]:
  [['#ffda30','#ff9227','#fff899'],['#2bfaff','#0089d3','#baffff'],['#ff528f','#b52984','#ffbbef'],['#a575ff','#5c32bf','#dec4ff']][type];
  let [a,b,h]=pal,r=['#ff445c','#306cff','#50ffe3','#f45dca'][type],dark='#100c2a';
  const phase=Math.floor(t*(moving?10:3))%2;
@@ -64,6 +64,9 @@ function sprite(g,type,x,y,size,t,d=0,moving=false){
  }else{
   box(5,11,2,phase+1,h);box(3,-1,11,2,'#ffce54');box(7,-3,3,3,'#ffde6c');box(8,-2,1,1,a);box(10,11,2,2-phase,h);
   if(type===5){box(1,-2,2,6,a);box(14,-2,2,6,a)}
+  if(type===7){
+   for(const x of [1,14]){box(x,-2,2,6,b);box(x,-3,2,3,h);box(x-1,7+phase,4,2,a)}
+  }
   if(type===6){box(-2,3,3,4,h);box(16,3,3,4,h)}
  }
  const colors={a,b,h,r,d:dark,w:'#fff',c:'#ff9161'};

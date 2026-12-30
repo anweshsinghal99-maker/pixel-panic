@@ -5,10 +5,10 @@ function difficulty(t){
 function spawn(start){
  const distances=field(start),pool=[...paths].filter(n=>distances[n]>=11);
  const foes=[];
- for(let i=0;i<3;i++){
+ for(let i=0;i<4;i++){
   const spaced=pool.filter(n=>foes.every(e=>distance(e,actor(n,0))>5));
   const n=sample(spaced.length?spaced:pool.filter(n=>!foes.some(e=>e.n===n)));
-  foes.push({...actor(n,i+4),route:0})
+  foes.push({...actor(n,i+4),route:i===3?2:0})
  }
  return foes
 }
@@ -22,10 +22,12 @@ function field(goal){
 }
 function aim(e,p,diff,foes){
  let target=p.next??p.n;
- e.chase=e.type!==6||distance(e,p)<diff.range;
+ // The orange guardian circles the perimeter in reverse and pursues at close range.
+ const reverse=e.type===7;
+ e.chase=e.type<6||distance(e,p)<diff.range*(reverse?.75:1);
  if(!e.chase){
   const stops=[id(23,1),id(23,15),id(1,15),id(1,1)];
-  if(e.n===stops[e.route])e.route=(e.route+1)%4;
+  if(e.n===stops[e.route])e.route=(e.route+(reverse?3:1))%4;
   target=stops[e.route];
  }else if(e.type===5&&p.moving&&distance(e,p)>2){
   let heading=p.d;
@@ -51,6 +53,6 @@ function aim(e,p,diff,foes){
 }
 function advanceEnemy(e,r,dt){
  const diff=difficulty(r.time);
- travel(e,dt*diff.speed*[1,.94,.9][e.type-4],a=>aim(a,r.p,diff,r.foes));
+ travel(e,dt*diff.speed*[1,.94,.9,.88][e.type-4],a=>aim(a,r.p,diff,r.foes));
 }
 

@@ -30,7 +30,7 @@ function popup(title,content){
  dialog.innerHTML='<h2>'+title+'</h2>'+content;if(!dialog.open)dialog.showModal()
 }
 function help(first=false){
- popup('HOW TO PLAY','<p>Collect <strong>9 crystals</strong> in 60 seconds. Watch where your cannon lands. Two gems at a time. Each pickup launches another until all nine are out. Dodge the guardians!</p><p>Use <strong>WASD</strong>, arrow keys or swipe. Turn early to queue your next move.</p><p><strong>Space</strong> or tap the ability to boost with Glitch or phase through guardians with Shadow. Press P to pause.</p>'+primary(first?'READY':'GOT IT',first?'begin':'close'))
+ popup('HOW TO PLAY','<p>Collect <strong>9 crystals</strong> in 60 seconds. Watch where your cannon lands. Two gems at a time. Each pickup launches another until all nine are out. Dodge all four guardians!</p><p>Use <strong>WASD</strong>, arrow keys or swipe. Turn early to queue your next move.</p><p><strong>Space</strong> or tap the ability to boost with Glitch or phase through guardians with Shadow. Press P to pause.</p>'+primary(first?'READY':'GOT IT',first?'begin':'close'))
 }
 let before;
 function pause(){

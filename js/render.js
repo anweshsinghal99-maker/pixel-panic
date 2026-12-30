@@ -102,7 +102,7 @@ function render(t){
  for(const e of r.foes){
   g.save();g.translate(e.x*u,e.y*u);
   g.fillStyle='#30201599';g.fillRect(-.39*u,.3*u,.78*u,.14*u);
-  if(e.chase){g.fillStyle=['#ff1463','#b239ff','#00ccff'][e.type-4]+'33';g.beginPath();g.arc(0,0,u*.53,0,Math.PI*2);g.fill()}
+  if(e.chase){g.fillStyle=['#ff1463','#b239ff','#00ccff','#ff862b'][e.type-4]+'33';g.beginPath();g.arc(0,0,u*.53,0,Math.PI*2);g.fill()}
   const catchSize=state==='LOST'&&distance(e,p)<.7?1+.38*Math.sin(r.end*5):1;
   sprite(g,e.type,0,0,u*1.04*catchSize,tm,e.d,e.chase);g.restore()
  }
