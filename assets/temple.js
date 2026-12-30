@@ -19,10 +19,10 @@ function idol(b,x,y){
 }
 function ruins(){
  const rand=seedRandom(Math.random()*1e7|0);
- return pixelLayer(400,272,(b,g)=>{
-  b(0,0,400,272,'#1a2821');
-  for(let j=0;j<17;j++)for(let i=0;i<25;i++){
-   const x=i*16,y=j*16,n=id(i,j),edge=!i||!j||i===24||j===16;
+ return pixelLayer(W*16,H*16,(b,g)=>{
+  b(0,0,W*16,H*16,'#1a2821');
+  for(let j=0;j<H;j++)for(let i=0;i<W;i++){
+   const x=i*16,y=j*16,n=id(i,j),edge=!i||!j||i===maxX||j===maxY;
    if(paths.has(n)){
     b(x,y,16,16,'#725940');
     b(x,y,15,15,['#b29668','#b89d70','#b2976c','#ad9064'][rand()*4|0]);

@@ -1,4 +1,5 @@
-const dirs=[[1,0],[0,1],[-1,0],[0,-1]], W=25,H=17;
+const dirs=[[1,0],[0,1],[-1,0],[0,-1]], W=28,H=19;
+const maxX=W-1,maxY=H-1,midX=maxX/2,midY=maxY/2;
 const id=(x,y)=>y*W+x, point=n=>[n%W,Math.floor(n/W)];
 const paths=new Set();
 const graph={};
@@ -14,7 +15,7 @@ function axis(gaps){
 }
 // Remove random links between junctions, retaining loops and testing connectivity.
 function carve(){
- const xs=axis([2,2,2,3,3,3,3,4]),ys=axis([2,2,2,2,3,3]);
+ const xs=axis([2,2,2,3,3,3,3,3,4]),ys=axis([2,2,2,2,2,3,3]);
  const edges=[],links=new Map();
  for(const y of ys)for(const x of xs){
   const n=id(x,y);links.set(n,new Set());
@@ -30,7 +31,7 @@ function carve(){
   const seen=new Set([a]);
   for(const n of seen)for(const v of links.get(n))seen.add(v);
   if(seen.size<links.size){links.get(a).add(b);links.get(b).add(a)}
-  else if(++cut===21)break
+  else if(++cut===27)break
  }
  paths.clear();
  for(const n in graph)delete graph[n];

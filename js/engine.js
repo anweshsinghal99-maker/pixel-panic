@@ -6,7 +6,7 @@ function launch(r){
  const pool=[...paths].filter(n=>!r.used.has(n)&&costs[n]>=7);
  const fair=pool.filter(n=>costs[n]<=21&&others.every(d=>d[n]>=8)&&r.foes.every(e=>distance(e,actor(n,0))>2.5));
  const n=sample(fair.length?fair:pool);
- r.used.add(n);r.flights.push({n,age:0});fx('lob');burst(r,24,16,'#44ffec',8)
+ r.used.add(n);r.flights.push({n,age:0});fx('lob');burst(r,maxX,maxY,'#44ffec',8)
 }
 function advanceFlights(r,dt){
  for(const f of r.flights){
@@ -36,7 +36,7 @@ function tick(dt){
  const r=round;
  if(state==='READY_COUNTDOWN'){
   let prev=Math.ceil(r.ready);r.ready=Math.max(0,r.ready-dt);
-  if(r.ready<2.8&&!r.fired){r.fired=true;fx('boom');burst(r,0,16,'#ffba40')}
+  if(r.ready<2.8&&!r.fired){r.fired=true;fx('boom');burst(r,0,maxY,'#ffba40')}
   advanceFlights(r,dt);
   if(r.ready<=1.87&&!r.used.size){burst(r,r.p.x,r.p.y,'#ffda56');launch(r)}
   if(r.ready<=1.52&&r.used.size===1)launch(r);

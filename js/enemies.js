@@ -26,7 +26,7 @@ function aim(e,p,diff,foes){
  const reverse=e.type===7;
  e.chase=e.type<6||distance(e,p)<diff.range*(reverse?.75:1);
  if(!e.chase){
-  const stops=[id(23,1),id(23,15),id(1,15),id(1,1)];
+  const stops=[id(W-2,1),id(W-2,H-2),id(1,H-2),id(1,1)];
   if(e.n===stops[e.route])e.route=(e.route+(reverse?3:1))%4;
   target=stops[e.route];
  }else if(e.type===5&&p.moving&&distance(e,p)>2){
