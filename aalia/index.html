@@ -1,0 +1,1417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aalia's Pixel Panic | MLSC</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #141642; color: #fdf6e3; text-align: center; padding: 10px;
+    font-family: 'Press Start 2P', monospace; user-select: none; touch-action: none;
+  }
+  h1 { font-size: 20px; color: #ffd6a5; text-shadow: 3px 3px #e5739d; margin: 6px 0 10px; }
+  #hud { display: flex; justify-content: space-between; font-size: 10px; margin: 0 auto 8px; }
+  #hud, #bar, #wrap { width: min(100%, 440px, calc((100vh - 285px) * 0.78)); }
+  /* power bar */
+  #bar { position: relative; width: 210px; margin: 0 auto 8px; padding-top: 22px; }
+  #cells { display: flex; height: 22px; background: #fff; border: 3px solid #111;
+           border-radius: 11px; overflow: hidden; box-shadow: 0 0 0 2px #fff; }
+  #cells i { flex: 1; border-right: 3px solid #111; }
+  #cells i:last-child { border: 0; }
+  #cells i.on { box-shadow: inset 0 0 0 2px #fff;
+                background: linear-gradient(transparent 30%, rgba(255,255,255,.55) 30% 50%, transparent 50%) var(--c); }
+  #heart { position: absolute; top: 0; width: 22px; height: 20px; fill: #ff3b4e;
+           transform: translateX(-50%); transition: left .4s; }
+  #heart.hop { animation: hop .6s; }
+  @keyframes hop { 40% { transform: translateX(-50%) scale(1.35); } }
+  #wrap { position: relative; margin: 0 auto; border: 4px solid #bde0fe; }
+  #bg { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; }
+  canvas { width: 100%; display: block; image-rendering: pixelated; }
+  #screen {
+    position: absolute; inset: 0; background: rgba(20,22,66,.92);
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    gap: 18px; padding: 16px; font-size: 10px; line-height: 1.8;
+  }
+  button { font-family: inherit; border: 0; cursor: pointer; background: #caffbf; color: #141642; }
+  #start { padding: 14px 20px; font-size: 12px; box-shadow: 4px 4px #5a9e6f; }
+  #pad { display: grid; grid-template-columns: repeat(3, 52px); gap: 5px; justify-content: center; margin-top: 8px; }
+  #pad button { height: 40px; background: #bde0fe; }
+  /* start and end screens */
+  #screen { position: fixed; z-index: 5; overflow: hidden auto; justify-content: safe center; }
+  .home h1, .home #hud, .home #bar, .home #pad, .home #wrap { visibility: hidden; }
+  .home #screen { visibility: visible; background: transparent; }
+  #title { display: none; } .home #title { display: block; }
+  #rules { display: none; } .home #rules { display: block; background: rgba(11,13,46,.85);
+    border: 3px solid #b79cff; border-radius: 10px; padding: 12px; font-size: 9px; line-height: 2.2; }
+  #rules p { color: #ffdc8a; }
+  #msg { position: relative; z-index: 1; } #msg:empty { display: none; }
+  .club { font-size: 11px; }
+  .name { font-size: 38px; line-height: 1.35; margin: 14px 0; text-shadow: 4px 4px #3b1b6b; animation: float 2s ease-in-out infinite; }
+  .name span { color: #ff9ed2; font-size: 30px; } .name b { color: #c5a8ff; }
+  .name i, .gem, .icon { display: inline-block; font-style: normal; animation: float 1s ease-in-out infinite; }
+  .gem { font-size: 34px; filter: drop-shadow(0 0 10px #ff9ed2); }
+  .tag { line-height: 1.8; font-size: 9px; }
+  #start { position: relative; z-index: 1; flex-shrink: 0; }
+  .home #start { background: #ffdc8a; box-shadow: 0 5px #d99a3d; padding: 16px 48px; border-radius: 6px; animation: beat 1.2s infinite; }
+  .big { font-size: 30px; margin-bottom: 16px; animation: beat .8s infinite; text-shadow: 4px 4px #3b1b6b; }
+  .win { color: #ffdc8a; } .lose { color: #ff6b81; }
+  .icon { font-size: 60px; line-height: 1.4; }
+  #fx { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+  #fx i { position: absolute; font-style: normal; }
+  .spark { width: 7px; height: 7px; animation: burst 1s ease-out forwards; }
+  .drop { top: -30px; font-size: 22px; animation: fall 3s linear forwards; }
+  @keyframes float { 50% { transform: translateY(-8px); } }
+  @keyframes beat { 50% { transform: scale(1.08); } }
+  @keyframes burst { to { transform: translate(var(--x), var(--y)); opacity: 0; } }
+  @keyframes fall { to { transform: translateY(110vh) rotate(40deg); } }
+  #scene { display: none; }
+  .home #scene { display: block; position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .home #bg { visibility: hidden; }
+  .home #screen { gap: 10px; padding: 84px 14px 120px; }
+  .home #title, .home #rules { position: relative; z-index: 1; }
+  .home #rules { font-size: 8px; line-height: 2; padding: 8px; }
+  .home .name { margin: 8px 0; }
+  .pix { image-rendering: pixelated; width: 1.2em; vertical-align: middle; }
+  .name .pix { width: 42px; } .icon .pix { width: 90px; } .drop .pix { width: 32px; }
+  #bar.buzz { animation: buzz .07s linear 6; }
+  #bar.buzz #cells { box-shadow: 0 0 0 2px #fff, 0 0 14px 4px #ff3b4e; }
+  @keyframes buzz { 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
+  #trees { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+  .home #trees { visibility: hidden; }
+  #pick { display: none; position: fixed; inset: 0; z-index: 10; background: rgba(20,22,66,.97); overflow: auto;
+    flex-direction: column; align-items: center; justify-content: safe center; gap: 20px; padding: 16px; font-size: 11px; line-height: 1.8; }
+  #avatars { display: grid; grid-template-columns: repeat(3, 88px); gap: 10px; }
+  #avatars button { background: #0b0d2e; color: #fdf6e3; border: 3px solid #b79cff; border-radius: 10px; padding: 10px 2px; font-size: 8px; }
+  #avatars button.on { border-color: #ffdc8a; background: #3b2f7a; box-shadow: 0 0 12px #ffdc8a; }
+  #avatars img { display: block; width: 56px; margin: 0 auto 8px; image-rendering: pixelated; }
+  #go { padding: 14px 28px; font-size: 12px; background: #ffdc8a; box-shadow: 0 5px #d99a3d; border-radius: 6px; }
+  #mute { position: fixed; right: 8px; bottom: 8px; z-index: 11; width: 40px; height: 40px; border-radius: 8px;
+          background: rgba(11,13,46,.85); border: 2px solid #b79cff; font-size: 18px; }
+  /* night falls after the 2nd crystal */
+  #wrap, #bg { transition: border-color 1s; }
+  .grim #wrap { border-color: #7b4a9e; box-shadow: 0 0 22px #6a2a8a; }
+  .grim h1 { color: #ff6b81; text-shadow: 3px 3px #3b0b4a; }
+  .lava #wrap { border-color: #ff4a1f; box-shadow: 0 0 26px #d92b1c; }
+  .lava h1 { color: #ffb02e; text-shadow: 3px 3px #5a0a0a; }
+  #wrap.quake { animation: quake .09s linear 10; }
+  @keyframes quake { 25% { transform: translate(-4px, 2px); } 75% { transform: translate(4px, -2px); } }
+  /* laptop / landscape layout: the maze fills the window */
+  .wide { padding: 4px; }
+  .wide h1 { display: none; }
+  .wide #hud { position: absolute; top: 18px; left: 16px; right: 16px; width: auto; font-size: 16px; }
+  .wide #bar { width: 260px; margin: 0 auto 4px; padding-top: 18px; }
+  .wide #wrap { width: min(100%, calc((100vh - 62px) * var(--ar))); }
+  @media (pointer: fine) { .wide #pad { display: none; } }
+  @media (pointer: coarse) { .wide #wrap { width: min(100%, calc((100vh - 160px) * var(--ar))); } }
+  @media (orientation: landscape) {
+    .home #screen { gap: 3vh; padding: 3vh 24px 14vh; }
+    .home .club { font-size: 2.6vh; }
+    .home .name { font-size: min(11vh, 7vw); margin: 2vh 0; }
+    .home .name span { font-size: .85em; }
+    .home .name br { display: none; }
+    .home .name .pix { width: 1.2em; }
+    .home .tag { font-size: 2.2vh; }
+    .home #start { font-size: 3vh; padding: 3vh 8vw; }
+    .home #rules { display: grid; grid-template-columns: auto auto; gap: 0 4vw; width: min(92vw, 1100px);
+                   justify-content: center; font-size: 1.9vh; padding: 1.5vh 2vw; }
+    .home #rules p { grid-column: 1 / -1; }
+    .home #rules br { display: none; }
+    #avatars { grid-template-columns: repeat(6, min(13vw, 150px)); }
+    #avatars button { font-size: 2vh; }
+    #avatars img { width: 70%; }
+    #pick { font-size: 3vh; gap: 6vh; }
+    #go { font-size: 3vh; }
+  }
+</style>
+</head>
+<body class="home">
+<canvas id="bg"></canvas>
+<canvas id="trees"></canvas>
+<h1>PIXEL PANIC</h1>
+<div id="hud"><span id="gems"></span><span id="time"></span></div>
+<div id="bar">
+  <svg id="heart" viewBox="-1 -1 9 8" shape-rendering="crispEdges">
+    <path d="M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z" stroke="#111" stroke-width=".7"/>
+  </svg>
+  <div id="cells"><i></i><i></i><i></i><i></i><i></i></div>
+</div>
+<div id="wrap">
+  <canvas id="game" width="208" height="264"></canvas>
+  <div id="screen">
+    <canvas id="scene"></canvas>
+    <div id="fx"></div>
+    <div id="title">
+      <p class="club">MLSC × MAKEATHON 9.0</p>
+      <p class="name"><span><i class="mon"></i> PIXEL</span><br><b>PANIC</b></p>
+      <p class="tag">Collect 9 Crystals • Avoid Enemies • Beat the Clock!</p>
+          </div>
+    <div id="msg"></div>
+    <button id="start">▶️ PLAY</button>
+    <div id="rules">
+      <p>HOW TO PLAY</p>
+      <div>🕹️ Swipe or use arrow keys</div><br>
+      <div>💎 Catch all 9 crystals in 1 minute</div><br>
+      <div><span class="mon"></span> Ghosts drain your power bar</div><br>
+      <div>🛡️ The shield blocks 1 hit</div><br>
+    </div>
+  </div>
+</div>
+<button id="mute" aria-label="Sound on or off">🔊</button>
+<div id="pick">
+  <p>CHOOSE YOUR AVATAR</p>
+  <div id="avatars"></div>
+  <button id="go">▶️ START</button>
+</div>
+<div id="pad">
+  <span></span><button data-d="up">▲</button><span></span>
+  <button data-d="left">◀️</button><button data-d="down">▼</button><button data-d="right">▶️</button>
+</div>
+
+<script>
+// ===== SETTINGS: change these to make the game easier or harder =====
+const TIME_LIMIT = 60;     // seconds
+const TOTAL_GEMS = 9;
+const LIVES = 5;
+const PLAYER_SPEED = 4.2;  // tiles per second
+const BUG_SPEED = 2.4;
+const BUG_SMARTNESS = 0.45; // 0 = random, 1 = always chases you
+
+// ===== MAZE: # is a wall, . is a path =====
+const TALL_MAZE = [
+  "#############",
+  "#...........#",
+  "#.##.###.##.#",
+  "#...........#",
+  "#.#.##.##.#.#",
+  "#.#.......#.#",
+  "#...#.#.#...#",
+  "###.#...#.###",
+  "#.....#.....#",
+  "#.##.###.##.#",
+  "#..#.....#..#",
+  "##.#.#.#.#.##",
+  "#....#.#....#",
+  "#...........#",
+  "#############"
+];
+// Wide maze for laptops (about the same amount of path, so it plays about as hard)
+const WIDE_MAZE = [
+  "###########################",
+  "#.........................#",
+  "#.##.###.##.#.#.##.###.##.#",
+  "#.#.......#.#.#.#.......#.#",
+  "#...##.##.........##.##...#",
+  "##.....#..##.#.##..#.....##",
+  "#..#.#...#...#...#...#.#..#",
+  "#.##.#.#...#.#.#...#.#.##.#",
+  "#......#.###...###.#......#",
+  "#.........................#",
+  "###########################"
+];
+const T = 16; // tile size in pixels
+let MAZE, HOMES, START, W, H, pace;
+
+// Picks the wide or tall maze to suit the screen
+function setLayout() {
+  const wide = innerWidth > innerHeight;
+  MAZE = wide ? WIDE_MAZE : TALL_MAZE;
+  START = wide ? [13, 9] : [6, 13];
+  pace = wide ? 1.25 : 1;                 // everyone moves a bit faster on the bigger maze
+  const spots = wide ? [[1, 1], [25, 1], [13, 1], [1, 3], [25, 3]] : [[1, 1], [11, 1], [6, 3], [1, 3], [11, 3]];
+  HOMES = spots.map(([x, y], i) => [x, y, COLORS[i]]);
+  W = MAZE[0].length * T;
+  H = MAZE.length * T + 24;                 // extra strip for the gate and trees
+  const c = document.getElementById("game");
+  c.width = W; c.height = H;
+  document.body.classList.toggle("wide", wide);
+  document.documentElement.style.setProperty("--ar", W / H);
+}
+const DIRS = { up:[0,-1], down:[0,1], left:[-1,0], right:[1,0] };
+const ctx = document.getElementById("game").getContext("2d");
+const $ = id => document.getElementById(id);
+
+let player, bugs, gem, collected, lives, timeLeft, safeTime, wanted, playing = false, last;
+let shieldItem, shielded;   // the pickup on the map, and whether you are holding it
+
+const isPath = (x, y) => MAZE[y][x] === ".";
+const canGo = (e, d) => d && isPath(e.x + DIRS[d][0], e.y + DIRS[d][1]);
+const makeEntity = (x, y, color) => ({ x, y, dir: null, step: 0, color });
+
+// Where to draw something that is between two tiles
+function pos(e) {
+  const [dx, dy] = e.dir ? DIRS[e.dir] : [0, 0];
+  return [e.x + dx * e.step, e.y + dy * e.step];
+}
+
+// Where each monster starts, and its colour
+const COLORS = ["#d96ba0", "#8f6fd6", "#e8895a", "#3fae9c", "#5a7fe0"];
+
+// 3 monsters for crystals 1-2, 4 for crystals 3-5, 5 for crystals 6-9
+const ghostCount = () => collected < 2 ? 3 : collected < 5 ? 4 : 5;
+
+// Monsters speed up after the 2nd crystal and again after the 5th
+const ghostSpeed = () => BUG_SPEED + (collected < 2 ? 0 : collected < 5 ? 0.4 : 0.8);
+
+// A new monster appears at the start point farthest from you
+function addGhost() {
+  const far = ([x, y]) => Math.abs(x - player.x) + Math.abs(y - player.y);
+  const [x, y] = [...HOMES].sort((a, b) => far(b) - far(a))[0];
+  bugs.push(makeEntity(x, y, HOMES[bugs.length][2]));
+}
+
+function resetPositions() {
+  player = makeEntity(...START);
+  bugs = HOMES.slice(0, ghostCount()).map(([x, y, color]) => makeEntity(x, y, color));
+  wanted = null;
+  safeTime = 1.5; // short protection after (re)starting
+}
+
+// One shield per game, placed somewhere away from the player
+function spawnShield() {
+  const spots = [];
+  MAZE.forEach((row, y) => [...row].forEach((c, x) => {
+    if (c === "." && Math.abs(x - player.x) + Math.abs(y - player.y) > 6) spots.push({ x, y });
+  }));
+  shieldItem = spots[Math.floor(Math.random() * spots.length)];
+  shielded = false;
+}
+
+function drawShield() {
+  if (shieldItem) {                                  // pickup waiting on the map
+    const X = shieldItem.x * T, Y = shieldItem.y * T + Math.round(Math.sin(performance.now() / 200));
+    box("#ffffff", X + 2, Y + 1, 12, 9);
+    box("#ffffff", X + 4, Y + 10, 8, 3);
+    box("#ffffff", X + 6, Y + 13, 4, 2);
+    box("#8fe3ff", X + 4, Y + 3, 8, 7);
+    box("#8fe3ff", X + 6, Y + 10, 4, 2);
+    box("#ffdc8a", X + 7, Y + 4, 2, 7);
+    box("#ffdc8a", X + 5, Y + 6, 6, 2);
+  }
+  if (shielded) {                                    // bubble around the player
+    const [x, y] = pos(player);
+    ctx.strokeStyle = "#8fe3ff";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x * T + 8, y * T + 8, 11, 0, 7); ctx.stroke();
+  }
+}
+
+// Put the next crystal far away from the player
+function spawnGem() {
+  const spots = [];
+  MAZE.forEach((row, y) => [...row].forEach((c, x) => {
+    if (c === "." && Math.abs(x - player.x) + Math.abs(y - player.y) > 9) spots.push({ x, y });
+  }));
+  gem = spots[Math.floor(Math.random() * spots.length)];
+  gem.born = performance.now(); // used for the pop-up animation
+}
+
+function move(e, speed, dt, chooseDir) {
+  if (!e.dir) e.dir = chooseDir(e);
+  if (!e.dir) return;
+  e.step += speed * dt;
+  if (e.step >= 1) {          // reached the next tile
+    e.x += DIRS[e.dir][0];
+    e.y += DIRS[e.dir][1];
+    e.step = 0;
+    e.dir = chooseDir(e);
+  }
+}
+
+const playerDir = e => canGo(e, wanted) ? wanted : (canGo(e, e.dir) ? e.dir : null);
+
+function bugDir(e) {
+  const back = { up:"down", down:"up", left:"right", right:"left" }[e.dir];
+  let options = Object.keys(DIRS).filter(d => canGo(e, d));
+  if (options.length > 1) options = options.filter(d => d !== back);
+  if (Math.random() > BUG_SMARTNESS) return options[Math.floor(Math.random() * options.length)];
+  const dist = d => Math.hypot(e.x + DIRS[d][0] - player.x, e.y + DIRS[d][1] - player.y);
+  return options.sort((a, b) => dist(a) - dist(b))[0];
+}
+
+function update(dt) {
+  const before = Math.ceil(timeLeft);
+  timeLeft -= dt;
+  if (timeLeft > 0 && timeLeft <= 10 && Math.ceil(timeLeft) < before) sfx.tick();
+  safeTime -= dt;
+  move(player, PLAYER_SPEED * pace, dt, playerDir);
+  bugs.forEach(b => move(b, ghostSpeed() * pace, dt, bugDir));
+
+  const [px, py] = pos(player);
+  if (shieldItem && Math.hypot(px - shieldItem.x, py - shieldItem.y) < 0.6) {
+    shieldItem = null;
+    shielded = true;
+    sfx.shield();
+  }
+  if (Math.hypot(px - gem.x, py - gem.y) < 0.6) {
+    const done = CRYSTALS[collected];
+    burst = { x: gem.x * T + 8, y: gem.y * T + 8, name: done.name, count: 8 + collected * 2,
+              color: done.colors ? done.colors[1] : "#ffdc8a", time: performance.now() };
+    collected++;
+    sfx.crystal(collected);
+    if (collected === GRIM_AFTER) setStage(1);
+    if (collected === LAVA_AFTER) setStage(2);
+    if (collected === TOTAL_GEMS) return end(true);
+    if (bugs.length < ghostCount()) addGhost();
+    spawnGem();
+  }
+  const hit = bugs.some(b => { const [x, y] = pos(b); return Math.hypot(px - x, py - y) < 0.7; });
+  if (hit && safeTime <= 0) {
+    if (shielded) {             // shield takes the hit, once
+      shielded = false;
+      sfx.broke();
+      safeTime = 1.5;
+      return;
+    }
+    lives--;
+    heartHop();
+    buzz();
+    if (lives === 0) return end(false);
+    resetPositions();
+  }
+  if (timeLeft <= 0) end(false);
+}
+
+// ===== NIGHT FALLS: the world turns grim after the 2nd crystal =====
+const GRIM_AFTER = 2, LAVA_AFTER = 5;
+let lava = false;
+const pal = (day, night, fire) => lava ? fire : grim ? night : day;
+let grim = false, grimTime = 0, nextBolt = 0, boltTime = 0;
+
+function setStage(stage) {          // 0 = day, 1 = night, 2 = lava dungeon
+  const on = stage > 0;
+  grim = on;
+  lava = stage === 2;
+  document.body.classList.toggle("lava", lava);
+  grimTime = performance.now();
+  nextBolt = grimTime;              // first lightning strikes right away
+  boltTime = 0;
+  document.body.classList.toggle("grim", on);
+  $("wrap").classList.remove("quake");
+  drawBackground();
+  if (!on) return;
+  void $("wrap").offsetWidth;
+  $("wrap").classList.add("quake");
+  if (navigator.vibrate) navigator.vibrate([120, 60, 250]);
+  if (!audio) return;               // low rumble of thunder
+  sfx.thunder();
+  const osc = audio.createOscillator(), vol = audio.createGain(), t = audio.currentTime;
+  osc.type = "sawtooth";
+  osc.frequency.setValueAtTime(90, t);
+  osc.frequency.exponentialRampToValueAtTime(30, t + 1.2);
+  vol.gain.setValueAtTime(0.12, t);
+  vol.gain.exponentialRampToValueAtTime(0.001, t + 1.2);
+  osc.connect(vol).connect(master);
+  osc.start(); osc.stop(t + 1.2);
+}
+
+// Darkness, drifting fog, lightning and the warning, drawn over the maze
+function drawGloom() {
+  if (!grim) return;
+  const now = performance.now(), age = (now - grimTime) / 1000;
+  if (playing && now > nextBolt) { boltTime = now; nextBolt = now + 5000 + Math.random() * 4000; }
+
+  const [x, y] = pos(player);       // a pool of light around you
+  const shade = ctx.createRadialGradient(x * T + 8, y * T + 8, 40, x * T + 8, y * T + 8, 190);
+  shade.addColorStop(0, "rgba(12,8,35,0)");
+  shade.addColorStop(1, `rgba(${lava ? "35,0,5" : "12,8,35"},${0.55 * Math.min(age, 1)})`);
+  ctx.fillStyle = shade; ctx.fillRect(0, 0, W, H);
+
+  const flash = (now - boltTime) / 250;
+  if (flash < 1) box(`rgba(${lava ? "255,90,60" : "225,205,255"},${0.4 * (1 - flash)})`, 0, 0, W, H);
+
+  if (age < 1.6) {
+    ctx.font = "12px 'Press Start 2P', monospace";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#000000"; ctx.fillText(lava ? "LAVA RISES!" : "NIGHT FALLS!", W / 2 + 2, H / 2 + 2);
+    ctx.fillStyle = lava ? "#ffb02e" : "#ff4d6d"; ctx.fillText(lava ? "LAVA RISES!" : "NIGHT FALLS!", W / 2, H / 2);
+  }
+}
+
+// Where the hanging lanterns and standing lamps are (shared by both layers)
+const hanging = W => [[11, 34, 0], [W - 12, 31, 2]];
+const standing = (W, H) => [[9, H - 34], [27, H - 22], [W - 28, H - 22], [W - 10, H - 34]];
+
+// Animated layer: swaying lanterns, flickering lamps and slow fireflies
+function drawGrimAir(W, H, time) {
+  if (lava) return drawLavaAir(W, H, time);
+  const glow = (x, y, r, strength) => {          // soft round halo in clean rings
+    for (let k = 3; k >= 1; k--) {
+      const size = Math.round(r * k / 3);
+      treeCtx.fillStyle = `rgba(255,170,70,${strength})`;
+      for (let j = -size; j <= size; j++) {
+        const half = Math.round(Math.sqrt(size * size - j * j));
+        treeCtx.fillRect(x - half, y + j, half * 2 + 1, 1);
+      }
+    }
+  };
+  const flame = (x, y, n) => {                   // small glass lantern
+    glow(x, y, 13 + Math.round(Math.sin(time * 3 + n)), 0.07);
+    dot("#1a1233", x - 3, y - 5, 7, 2);
+    dot("#ffb347", x - 2, y - 3, 5, 6);
+    dot("#fff0b0", x - 1, y - 2, 3, 4);
+    dot("#ffffff", x, y - 1 + (Math.floor(time * 6 + n) % 2), 1, 2);
+    dot("#1a1233", x - 3, y + 3, 7, 1);
+    dot("#1a1233", x - 1, y + 4, 3, 2);
+  };
+  hanging(W).forEach(([x, len, n]) => {
+    const sway = Math.sin(time * 1.4 + n) * 4;
+    for (let y = 0; y < len - 5; y += 3) dot("#4a3d78", x + Math.round(sway * y / len), y, 1, 2);
+    flame(x + Math.round(sway), len, n);
+  });
+  standing(W, H).forEach(([x, y], n) => flame(x, y, n));
+  for (let i = 0; i < 9; i++) {                  // fireflies
+    const x = Math.round((i * 47) % W + Math.sin(time * 0.7 + i) * 6);
+    const y = Math.round(H - 20 - (time * 4 + i * 31) % (H * 0.8));
+    if (Math.sin(time * 3 + i * 2) > -0.3) dot("#ffe58a", x, y);
+  }
+}
+
+// Lantern-lit ruins: layers go from pale and far to dark and near
+function drawGrimSky(W, H, rect, circle, g) {
+  if (lava) return drawLavaSky(W, H, rect, circle, g);
+  const sky = g.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, "#1b1540");
+  sky.addColorStop(0.5, "#2f5a78");
+  sky.addColorStop(1, "#1c2a55");
+  rect(sky, 0, 0, W, H);
+
+  g.globalAlpha = 0.18; circle("#d9fff2", W - 30, 20, 17); g.globalAlpha = 1;
+  circle("#cdeee4", W - 30, 20, 9);
+
+  for (let i = 0; i < 7; i++) {                    // far towers
+    const x = i * 23 - 6, top = Math.round(H * (0.42 + (i * 3 % 5) * 0.06));
+    rect("#2b4a6e", x, top, 13, H - top);
+    for (let k = 0; k < 13; k += 4) rect("#2b4a6e", x + k, top - 3, 2, 3);
+    rect("#7fb8b4", x + 5, top + 8, 3, 5);
+  }
+  for (let i = -1; i < W / 16 + 1; i++)            // misty tree line
+    circle("#2a3f6b", i * 16, H - 52 + (i * 7 & 7), 13);
+
+  [0, W - 7].forEach(x => {                        // near pillars
+    rect("#1d1844", x, 0, 7, H);
+    for (let y = 8; y < H; y += 10) rect("#2e2860", x, y, 7, 1);
+  });
+  for (let i = 0; i <= W / 11; i++) {              // leafy canopy
+    const x = i * 11, r = 9 + (i * 5) % 6;
+    circle("#1a1240", x, -2, r);
+    circle("#2a1d58", x + 3, -5, r - 2);
+    if (i % 3 === 1) for (let y = r - 3; y < r + 12; y += 4) rect("#2a1d58", x, y, 2, 3);
+  }
+
+  const ledge = (x, y, w) => {                     // brick ledge with a lit edge
+    rect("#2a2052", x, y, w, H - y);
+    for (let j = y + 5, row = 0; j < H; j += 5, row++) {
+      rect("#1d1640", x, j, w, 1);
+      for (let i = x + (row % 2) * 4; i < x + w; i += 8) rect("#1d1640", i, j - 4, 1, 4);
+    }
+    rect("#ffb867", x, y, w, 1);
+    rect("#c9705a", x, y + 1, w, 2);
+  };
+  ledge(0, H - 11, W);
+  standing(W, H).forEach(([x, y]) => {             // lamp posts
+    rect("#1a1233", x, y + 4, 1, H - y - 4);
+    rect("#1a1233", x - 2, H - 12, 5, 1);
+  });
+  for (let x = 4; x < W; x += 13) {                // glowing blue shrubs
+    circle("#2f6d80", x, H - 1, 6);
+    circle("#4a9a9a", x - 1, H - 3, 3);
+  }
+}
+
+// ===== LAVA DUNGEON: after the 5th crystal =====
+// Zig-zag river of lava running from the horizon to the bottom of the screen
+const riverX = (W, H, y) => Math.round(W / 2 + [0, 3, 6, 3, 0, -3, -6, -3][Math.floor(y / 3) % 8] * (1 + (y - H + 40) / 25));
+
+function drawLavaSky(W, H, rect, circle, g) {
+  const sky = g.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, "#14040a");
+  sky.addColorStop(0.3, "#6e0f2b");
+  sky.addColorStop(0.65, "#2a0712");
+  sky.addColorStop(1, "#12040a");
+  rect(sky, 0, 0, W, H);
+
+  g.globalAlpha = 0.25; circle("#ff2e4d", W - 30, 22, 18); g.globalAlpha = 1;   // eclipse
+  circle("#ff3b52", W - 30, 22, 13);
+  circle("#1a0309", W - 31, 21, 11);
+
+  for (let i = -1; i < W / 14 + 1; i++)                     // smoke clouds
+    circle("#4a0b22", i * 14, 52 + (i * 5 & 7), 9);
+
+  const stone = (x, top, w) => {                            // broken brick pillar
+    rect("#1d0a12", x, top, w, H - top);
+    rect("#1d0a12", x, top - 4, 4, 4);
+    rect("#7a2233", x, top, w, 1);
+    for (let y = top + 6; y < H; y += 6) rect("#3a1220", x, y, w, 1);
+  };
+  [[0, 0.22], [18, 0.62], [W - 29, 0.6], [W - 11, 0.2]].forEach(([x, t]) => stone(x, Math.round(H * t), 11));
+  const mid = Math.round(W / 2), y = H - 66;                // archway far away
+  stone(mid - 17, y, 8); stone(mid + 9, y, 8);
+  rect("#1d0a12", mid - 17, y - 6, 34, 7);
+
+  rect("#1a080f", 0, H - 40, W, 40);                        // rocky floor
+  rect("#5c1824", 0, H - 40, W, 1);
+  for (let i = 0; i < 16; i++)
+    rect("#2e0e18", (i * 29) % W, H - 36 + (i * 11) % 32, 9, 2);
+
+  [[5, 1], [W - 6, -1]].forEach(([x, d]) => {               // dead trees
+    for (let n = 0; n < 34; n++) rect("#0b0206", x + d * (n >> 3), H - 4 - n, 3, 1);
+    for (let n = 0; n < 12; n++) {
+      rect("#0b0206", x + d * (3 + n), H - 24 - n, 2, 2);
+      rect("#0b0206", x + d * (4 + (n >> 1)), H - 37 - n, 1, 1);
+    }
+  });
+}
+
+function drawLavaAir(W, H, time) {
+  for (let y = H - 40; y < H; y++) {                        // flowing river
+    const x = riverX(W, H, y), w = 3 + Math.floor((y - H + 40) / 8);
+    dot("#8e1420", x - w, y, w * 2 + 1, 1);
+    dot("#ff4a1f", x - w + 1, y, w * 2 - 1, 1);
+    if ((y - Math.floor(time * 10)) % 9 < 3) dot("#ffd23d", x - 1, y, 3, 1);
+  }
+  [5, W - 6].forEach((x, n) => {                            // cracks glowing on the pillars
+    const on = Math.sin(time * 3 + n * 2) > 0 ? "#ff5a2a" : "#c2182b";
+    for (let i = 0; i < 40; i++) dot(on, x + [0, 1, 2, 1, 0, -1][Math.floor(i / 3) % 6], Math.round(H * 0.4) + i);
+  });
+  [[12, 36, 0], [W - 13, 30, 2]].forEach(([x, len, n]) => { // swinging chains with fire bowls
+    const sway = Math.sin(time * 1.6 + n) * 4;
+    for (let y = 0; y < len; y += 4) dot("#8d6a72", x + Math.round(sway * y / len), y, 2, 3);
+    const cx = x + Math.round(sway);
+    dot("#2a1016", cx - 4, len, 10, 3);
+    for (let i = -3; i <= 4; i++) {
+      const h = Math.max(1, Math.round(7 - Math.abs(i) + Math.sin(time * 12 + i * 2 + n) * 2));
+      dot("#ff3b1f", cx + i, len - h, 1, h);
+      if (h > 3) dot("#ffc23d", cx + i, len - h + 3, 1, h - 3);
+    }
+  });
+  for (let i = 0; i < 18; i++) {                            // rising sparks
+    const x = Math.round((i * 53) % W + Math.sin(time * 2 + i) * 3);
+    const y = Math.round(H - ((time * (9 + i % 4 * 3) + i * 41) % H));
+    dot(i % 3 ? "#ff6a1f" : "#ffd23d", x, y);
+  }
+}
+
+// ===== DRAWING =====
+const box = (color, x, y, w, h) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); };
+
+// Draws pixel art: each letter is one 2x2 pixel
+function sprite(art, colors, x, y) {
+  art.forEach((row, j) => [...row].forEach((c, i) => {
+    if (colors[c]) box(colors[c], Math.round(x * T) + 1 + i * 2, Math.round(y * T) + 1 + j * 2, 2, 2);
+  }));
+}
+const HERO = ["..yyy..", ".yyyyy.", "yyykyy.", "yyyyy..", "yyyy...", ".yyyyy.", "..yyy.."];
+// Playable avatars: b = body, k = eyes, p = detail, w = white
+const AVATARS = [
+  { name:"CLASSIC", art:HERO, colors:{ y:"#ff8fab", k:"#141642" } },
+  { name:"KITTY", colors:{ b:"#ffa94d", k:"#141642", p:"#ff6b9d", w:"#ffffff" },
+    art:["b.....b", "bp...pb", "bbbbbbb", "bkbbbkb", "bbbpbbb", "bwwwwwb", ".bbbbb."] },
+  { name:"FROG", colors:{ b:"#3ee0b0", k:"#141642", p:"#ff6b9d", w:"#ffffff" },
+    art:[".ww.ww.", ".wk.kw.", "bbbbbbb", "bbbbbbb", "bpkkkpb", "bbbbbbb", ".b...b."] },
+  { name:"ROBO", colors:{ b:"#8fd3ff", k:"#141642", p:"#ff4d6d", w:"#ffffff" },
+    art:["...p...", "...w...", "bbbbbbb", "bkkbkkb", "bbbbbbb", "bwkwkwb", ".bb.bb."] },
+  { name:"BUNNY", colors:{ b:"#f4f0ff", k:"#141642", p:"#ff9ecf" },
+    art:[".b...b.", ".bp.pb.", ".bp.pb.", "bbbbbbb", "bkbbbkb", "bbbpbbb", ".bbbbb."] },
+  { name:"CHICK", colors:{ b:"#ffe45c", k:"#141642", p:"#ff8a3d" },
+    art:["...b...", "..bbb..", ".bkbkb.", "bbpppbb", "bbbpbbb", ".bbbbb.", "..p.p.."] }
+];
+let avatar = AVATARS[0];
+
+// Ghost art: b = body, w = eye white, k = pupil (1 letter = 1 pixel)
+const BUG = [
+  "....bbbbbb....",
+  "..bbbbbbbbbb..",
+  ".bbbbbbbbbbbb.",
+  ".bwwbbbbwwbbb.",
+  "bwwwwbbwwwwbbb",
+  "bwwkkbbwwkkbbb",
+  "bwwkkbbwwkkbbb",
+  "bbwwbbbbwwbbbb",
+  "bbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbb",
+  "bbbbbbbbbbbbbb",
+  "bbb.bbbb.bbbbb",
+  "bb...bb...bb.b"
+];
+
+function drawGhost(b) {
+  const [x, y] = pos(b);
+  const colors = { b: b.color, w: "#ffffff", k: "#141642" };
+  BUG.forEach((row, j) => [...row].forEach((c, i) => {
+    if (colors[c]) box(colors[c], Math.round(x * T) + 1 + i, Math.round(y * T) + 1 + j, 1, 1);
+  }));
+}
+
+// Crystal art: o = outline, w = shine, l = light, m = medium, d = dark
+const GEM = [
+  "......oo......",
+  ".....owlo.....",
+  "....owwlmo....",
+  "...owwllmmo...",
+  "...owlwlmmo...",
+  "...owlwlmdo...",
+  "...owlwlmdo...",
+  ".oo.olwlmdo.oo",
+  "owloolwlmdoolo",
+  "owlmolwlmdomdo",
+  "owlmdolwmodmdo",
+  ".olmdolwmodmo.",
+  "..olmdowodmo..",
+  "..oooooooooo.."
+];
+// light, medium, dark: one set for each crystal colour
+// More crystal shapes (same letters as above)
+const SHARD = [
+  "...oo...", "..owlo..", ".owwlmo.", ".owllmo.", ".owllmo.",
+  ".owlmdo.", ".owlmdo.", "..olmdo.", "...oooo."
+];
+const RUBY = [
+  "...oooooooo...", "..owwllllmmo..", ".owwllllmmmmo.", "owwlllmmmmmddo",
+  "oooooooooooooo", ".olwllmmmmddo.", "..olwlmmmddo..", "...olwmmddo...",
+  "....olmmdo....", ".....omdo.....", "......oo......"
+];
+const ROYAL = [
+  ".......oo.......", "......owlo......", "..o..owwlmo..o..", ".owo.owwlmo.owo.",
+  ".owloowllmmoodo.", ".owlmowllmmomdo.", "oowlmowllmdomdoo", "owolmowlwmdomdmo",
+  "owlomowlwmdomodo", "owlmoowlwmdoomdo", "owlmdowlwmdolmdo", ".olmdowlwmdomdo.",
+  "..olmdolmddmdo..", "...oooooooooo..."
+];
+
+// The 9 crystals, in order. Each one is bigger or fancier than the last.
+const CRYSTALS = [
+  { name:"CITRINE",  art:SHARD, size:1.00, colors:["#fffbe0","#ffef9e","#e6c15c"] },
+  { name:"AMBER",    art:SHARD, size:1.20, colors:["#ffe3b8","#ffa94d","#d9641e"] },
+  { name:"RUBY",     art:RUBY,  size:1.00, colors:["#ff9aa8","#f0264f","#99062f"] },
+  { name:"AMETHYST", art:GEM,   size:1.05, colors:["#e8ccff","#a85cff","#5b21b6"] },
+  { name:"SAPPHIRE", art:RUBY,  size:1.10, colors:["#a8d8ff","#2f7dff","#1b2fa8"] },
+  { name:"EMERALD",  art:GEM,   size:1.15, colors:["#c4ffd9","#22d37a","#08754a"] },
+  { name:"ROSE",     art:ROYAL, size:1.05, colors:["#ffd9ef","#ff5cb8","#b01272"] },
+  { name:"DIAMOND",  art:ROYAL, size:1.15, colors:["#ffffff","#9ef6ff","#36a9d6"] },
+  { name:"RAINBOW",  art:ROYAL, size:1.30, colors:null }   // colour keeps changing
+];
+
+// A bright pulsing halo that lights up the floor around the crystal
+function drawGemLight() {
+  const cx = gem.x * T + T / 2, cy = gem.y * T + T / 2;
+  const level = Math.min(collected, CRYSTALS.length - 1);
+  const color = CRYSTALS[level].colors ? CRYSTALS[level].colors[1] : "#ffffff";
+  const r = 24 + Math.sin(performance.now() / 220) * 3;
+  const light = ctx.createRadialGradient(cx, cy, 2, cx, cy, r);
+  light.addColorStop(0, "#ffffff");
+  light.addColorStop(0.35, color);
+  light.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";   // adds light instead of painting over
+  ctx.globalAlpha = 0.75;
+  ctx.fillStyle = light;
+  ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  ctx.restore();
+}
+
+function drawGem() {
+  const level = Math.min(collected, CRYSTALS.length - 1);
+  const c = CRYSTALS[level];
+  const age = (performance.now() - gem.born) / 1000;
+  const hue = Math.floor(age * 120) % 360;
+  const [l, m, d] = c.colors || [`hsl(${hue},100%,85%)`, `hsl(${hue},100%,65%)`, "#f2a900"];
+  const colors = { o:"#2a0c28", w:"#ffffff", l, m, d };
+  const t = Math.min(age / 0.4, 1);
+  const pop = 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
+  const cx = gem.x * T + T / 2, cy = gem.y * T + T / 2;
+
+  if (level >= 4) {                          // light rays from the 5th crystal
+    ctx.globalAlpha = 0.35;
+    ctx.strokeStyle = l;
+    ctx.lineWidth = 2;
+    for (let i = 0; i < level; i++) {
+      const a = age + i * 6.28 / level;
+      ctx.beginPath(); ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(a) * (10 + level), cy + Math.sin(a) * (10 + level));
+      ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 0.4;                     // glow grows with each crystal
+  ctx.fillStyle = m;
+  ctx.beginPath(); ctx.arc(cx, cy, 8 + level * 0.6 + Math.sin(age * 6), 0, 7); ctx.fill();
+  ctx.globalAlpha = 1;
+
+  ctx.save();
+  ctx.translate(cx, cy + Math.round(Math.sin(age * 5) * 1.5));
+  ctx.scale(pop * c.size, pop * c.size);
+  const w = c.art[0].length, h = c.art.length;
+  c.art.forEach((row, j) => [...row].forEach((ch, i) => {
+    if (colors[ch]) box(colors[ch], i - w / 2, j - h / 2, 1, 1);
+  }));
+  ctx.restore();
+
+  for (let i = 0; i <= level / 2; i++) {     // orbiting sparkles
+    const a = age * 2.5 + i * 6.28 / (Math.floor(level / 2) + 1);
+    const x = Math.round(cx + Math.cos(a) * 13), y = Math.round(cy + Math.sin(a) * 11);
+    box("#ffffff", x - 2, y, 5, 1);
+    box("#ffffff", x, y - 2, 1, 5);
+  }
+}
+
+// Twinkling gold sparkles for the final crystal
+function drawFinalSparkles() {
+  if (collected !== CRYSTALS.length - 1) return;
+  const time = performance.now() / 1000;
+  const cx = gem.x * T + T / 2, cy = gem.y * T + T / 2;
+  for (let i = 0; i < 8; i++) {
+    const a = i * 0.785 - time;
+    const r = 17 + Math.sin(time * 6 + i) * 3;
+    const size = Math.floor(time * 6 + i) % 2 ? 3 : 1;
+    const x = Math.round(cx + Math.cos(a) * r), y = Math.round(cy + Math.sin(a) * r);
+    const color = i % 2 ? "#ffcc00" : "#fff6b0";
+    box(color, x - size, y, size * 2 + 1, 1);
+    box(color, x, y - size, 1, size * 2 + 1);
+  }
+}
+
+// Celebration when you collect a crystal: flying pieces and its name
+let burst;
+function drawBurst() {
+  if (!burst) return;
+  const age = (performance.now() - burst.time) / 1000;
+  if (age > 0.9) return;
+  for (let i = 0; i < burst.count; i++) {
+    const a = i * 6.28 / burst.count, r = age * (i % 2 ? 45 : 28);
+    box(i % 2 ? "#ffffff" : burst.color, burst.x + Math.cos(a) * r, burst.y + Math.sin(a) * r, 2, 2);
+  }
+  ctx.font = "8px 'Press Start 2P', monospace";
+  ctx.textAlign = "center";
+  const x = Math.max(36, Math.min(W - 36, burst.x));
+  const y = Math.max(12, burst.y - 6 - age * 16);
+  ctx.fillStyle = "#000000"; ctx.fillText(burst.name, x + 1, y + 1);
+  ctx.fillStyle = burst.color; ctx.fillText(burst.name, x, y);
+}
+
+function drawFloor(x, y) {
+  const X = x * T, Y = y * T;
+  box(pal("#141642", "#1d1a3d", "#1c0a0e"), X, Y, T, T);     // ground
+  if (MAZE[y][x] === ".") box(pal("#b9a4ff", "#4d5590", "#b3362a"), X + 7, Y + 7, 2, 2);
+  if (lava && (x * 5 + y * 3) % 6 === 0) {
+    const hot = Math.sin(performance.now() / 300 + x + y) > 0 ? "#ff6a1f" : "#d92b1c";
+    box(hot, X + 2, Y + 4, 4, 1); box(hot, X + 5, Y + 5, 1, 4); box(hot, X + 6, Y + 9, 6, 1);
+    box(hot, X + 11, Y + 10, 1, 3);
+  }
+}
+
+// Leafy hedge on wall tiles. Neighbouring hedges join into one long wall.
+function drawHedge(x, y, walkers) {
+  const wall = (i, j) => MAZE[j] !== undefined && MAZE[j][i] === "#";
+  const up = wall(x, y - 1), down = wall(x, y + 1);
+  const left = wall(x - 1, y), right = wall(x + 1, y);
+  const X = x * T, Y = y * T;
+  const x1 = X + (left ? 0 : 3), x2 = X + T - (right ? 0 : 3);   // gap beside paths
+  const y1 = Y + (up ? 0 : 3), y2 = Y + T - (down ? 0 : 2);
+  const w = x2 - x1, h = y2 - y1;
+
+  box(pal("#8abe74", "#2f6070", "#4a2f36"), x1, y1, w, h); // leaves
+  if (!up) {                                        // bright grassy top
+    box(pal("#a6ca87", "#4d8a8c", "#6e4850"), x1, y1, w, 4);
+    for (let i = x1 + 1; i < x2 - 1; i += 4) {
+      box(pal("#a6ca87", "#4d8a8c", "#6e4850"), i, y1 - 1, 2, 1);
+      box(pal("#a6ca87", "#4d8a8c", "#6e4850"), i + 1, y1 + 4, 2, 2);
+    }
+  }
+  if (!down) box(pal("#5f9460", "#23405a", "#2a1419"), x1, y2 - 3, w, 3);      // bottom edge for depth
+
+  for (let i = 0; i < 2; i++)                       // a few neat leaf marks
+    box(pal("#6fa566", "#285064", "#3a2128"), X + 4 + i * 6, Y + 7 + ((x + y + i) % 2) * 3, 3, 2);
+
+  // round off the outer corners
+  const corner = (cx, cy, dx, dy) => {
+    box(pal("#141642", "#1d1a3d", "#1c0a0e"), cx, cy, dx * 3, dy);
+    box(pal("#141642", "#1d1a3d", "#1c0a0e"), cx, cy, dx, dy * 3);
+  };
+  if (!up && !left) corner(x1, y1, 1, 1);
+  if (!up && !right) corner(x2, y1, -1, 1);
+  if (!down && !left) corner(x1, y2, 1, -1);
+  if (!down && !right) corner(x2, y2, -1, -1);
+
+  if (grim && (x * 3 + y * 5) % 7 === 0) {          // wall lanterns after nightfall
+    const pulse = 0.14 + Math.sin(performance.now() / 260 + x * 2 + y) * 0.04;
+    box(`rgba(${lava ? "255,50,30" : "255,170,70"},${pulse})`, X, Y + 2, 16, 12);
+    box(`rgba(${lava ? "255,50,30" : "255,170,70"},${pulse})`, X + 2, Y, 12, 16);
+    box("#1a1233", X + 5, Y + 3, 6, 2);
+    box(lava ? "#ff3b1f" : "#ffb347", X + 5, Y + 5, 6, 7);
+    box(lava ? "#ffc23d" : "#fff0b0", X + 7, Y + 6, 2, 5);
+    box("#1a1233", X + 5, Y + 12, 6, 2);
+  }
+  if (!grim && (x * 3 + y * 5) % 4 === 0) {         // colourful flowers, spaced out
+    const color = ["#ff8fc7", "#ffffff", "#ffd84d", "#d3b0ff", "#8fe3ff"][(x * 2 + y) % 5];
+    const bob = Math.floor(performance.now() / 450 + x + y) % 2;
+    const fx = X + 5, fy = Y + 5 + bob;
+    box(color, fx + 2, fy, 3, 7);
+    box(color, fx, fy + 2, 7, 3);
+    box(color === "#ffd84d" ? "#e8663c" : "#ffe14d", fx + 2, fy + 2, 3, 3);
+  }
+
+  // leaves fly up when someone walks past
+  if (walkers.some(([wx, wy]) => Math.hypot(x - wx, y - wy) < 1.1)) {
+    const time = performance.now() / 1000;
+    for (let i = 0; i < 3; i++)
+      box("#a6ca87", X + 3 + i * 5, Y + 5 - Math.floor(time * 18 + i * 4) % 8, 2, 2);
+  }
+}
+
+// Stone arch gate with a mysterious fire burning inside
+function drawGate() {
+  const time = performance.now() / 1000;
+  ctx.globalAlpha = 0.25 + Math.sin(time * 4) * 0.08;       // pulsing glow
+  ctx.fillStyle = "#8f7bff";
+  ctx.beginPath(); ctx.arc(104, 249, 22, 0, 7); ctx.fill();
+  ctx.globalAlpha = 1;
+
+  box("#3f3796", 90, 236, 28, 28);                          // dark gaps between stones
+  box("#3f3796", 94, 232, 20, 4);
+  [[98,231,12,6], [91,234,6,7], [111,234,6,7], [88,242,8,8], [112,242,8,8],
+   [88,251,8,7], [112,251,8,7], [84,259,13,5], [111,259,13,5]].forEach(([x, y, w, h]) => {
+    box("#a99cff", x, y, w, h);                             // stone
+    box("#d9d2ff", x, y, w, 2);                             // light edge
+    box("#8275dd", x, y + h - 1, w, 1);                     // shade
+  });
+  box("#241a5e", 97, 240, 14, 24);                          // doorway
+  box("#241a5e", 100, 238, 8, 2);
+
+  for (let i = 0; i < 12; i++) {                            // flames
+    const x = 98 + i, middle = 6 - Math.abs(i - 5.5);       // taller in the centre
+    const flick = Math.sin(time * 11 + i * 1.7) * 2.5 + Math.sin(time * 7 + i * 3) * 1.5;
+    const h = Math.round(7 + middle * 2 + flick);
+    box("#7b4dff", x, 264 - h, 1, h);                       // purple outside
+    box("#4fc3ff", x, 264 - Math.round(h * 0.7), 1, Math.round(h * 0.7));
+    if (middle > 2) box("#fff3d6", x, 264 - Math.round(h * 0.4), 1, Math.round(h * 0.4));
+  }
+  for (let i = 0; i < 6; i++) {                             // floating embers
+    const rise = (time * 10 + i * 5) % 26;
+    box(i % 2 ? "#c9b8ff" : "#8fe3ff", 99 + (i * 7) % 11 + Math.round(Math.sin(time * 3 + i)), 260 - rise, 1, 1);
+  }
+}
+
+// Gate, blossom trees and small flowers around the maze
+function drawDecorations() {
+  const mid = W / 2;
+  ctx.save();
+  ctx.translate(0, H - 264);                        // stick everything to the bottom
+  ctx.save(); ctx.translate(mid - 104, 0); drawGate(); ctx.restore();
+
+  [16, W - 16].forEach(x => {                       // blossom trees
+    box("#7a4a6a", x - 2, 248, 5, 16);
+    box(pal("#b98ae8", "#3a2450", "#2b1216"), x - 12, 238, 25, 11);
+    box(pal("#b98ae8", "#3a2450", "#2b1216"), x - 8, 234, 17, 19);
+    box(pal("#ffb3de", "#6b2f55", "#8a1f22"), x - 9, 238, 8, 6);
+    box(pal("#ffb3de", "#6b2f55", "#8a1f22"), x + 1, 235, 7, 5);
+  });
+
+  [40, 66, W - 68, W - 42].forEach(x => {           // little flowers
+    box("#8abe74", x + 2, 255, 2, 9);
+    box("#f4f0ff", x, 252, 6, 2);
+    box("#f4f0ff", x + 2, 250, 2, 6);
+    box("#ffdc8a", x + 2, 252, 2, 2);
+  });
+  box(pal("#8abe74", "#2f6070", "#4a2f36"), 0, 261, mid - 14, 3); // ground
+  box(pal("#8abe74", "#2f6070", "#4a2f36"), mid + 14, 261, mid - 14, 3);
+  ctx.restore();
+}
+
+function draw() {
+  box(pal("#141642", "#1d1a3d", "#1c0a0e"), 0, 0, W, H);
+  const walkers = [player, ...bugs].map(pos);
+  MAZE.forEach((row, y) => [...row].forEach((c, x) => drawFloor(x, y)));
+  MAZE.forEach((row, y) => [...row].forEach((c, x) => { if (c === "#") drawHedge(x, y, walkers); }));
+  drawDecorations();
+  bugs.forEach(drawGhost);
+  drawGloom();
+  // crystals go on top of the darkness, so they never dim
+  if (collected < TOTAL_GEMS) { drawGemLight(); drawGem(); drawFinalSparkles(); }
+  if (safeTime <= 0 || Math.floor(safeTime * 8) % 2)  // blink while protected
+    sprite(avatar.art, avatar.colors, ...pos(player));
+  drawShield();
+  drawBurst();
+  $("gems").textContent = `💎 ${collected}/${TOTAL_GEMS}`;
+  drawPowerBar();
+  $("time").textContent = `⏱️ ${Math.max(0, Math.ceil(timeLeft))}`;
+}
+
+// ===== POWER BAR: green (healthy), yellow (half), red (low) =====
+function drawPowerBar() {
+  const full = Math.ceil(lives / LIVES * 5);         // how many of the 5 cells are filled
+  const color = full >= 4 ? "#43d051" : full === 3 ? "#ffc62b" : "#f0424f";
+  document.querySelectorAll("#cells i").forEach((cell, i) => {
+    cell.className = i < full ? "on" : "";
+    cell.style.setProperty("--c", color);
+  });
+  $("heart").style.left = Math.max(full - 0.5, 0.5) * 20 + "%";   // sits above the last cell
+  $("heart").style.fill = full > 1 ? "#ff3b4e" : "#ffffff";       // white = last life
+}
+
+let audio, master, noise;
+
+// ===== MUSIC AND SOUND EFFECTS (all made in code, no audio files) =====
+// Numbers are semitones above A (220 Hz); null is a rest. One note = half a beat.
+const _ = null;
+const TRACKS = [
+  { bpm:132, wave:"square", vol:0.035,            // garden: bright and bouncy
+    lead:[3,7,10,15,14,10,7,, 5,8,12,17,15,12,8,, 7,10,14,19,17,14,10,12, 15,14,12,10,7,10,3,_],
+    bass:[-21,-16,-14,-21] },
+  { bpm:104, wave:"triangle", vol:0.09,           // night: slow and mysterious
+    lead:[0,,3,7,,8,7,, 3,,0,,-2,,,, 0,,3,7,,12,11,, 8,,7,,,,,_],
+    bass:[-24,-28,-24,-29] },
+  { bpm:150, wave:"sawtooth", vol:0.035,          // lava: fast and menacing
+    lead:[0,0,1,0,6,,5,1, 0,0,1,0,8,7,6,1, 0,0,1,0,6,,5,1, 12,11,8,7,6,5,1,0],
+    bass:[-24,-23,-24,-18] }
+];
+const freq = n => 220 * Math.pow(2, n / 12);
+
+// One note: starts after delay seconds and can slide to another pitch
+function tone(f, length, wave, vol, delay = 0, slide) {
+  if (!audio) return;
+  const t = audio.currentTime + delay, osc = audio.createOscillator(), g = audio.createGain();
+  osc.type = wave;
+  osc.frequency.setValueAtTime(f, t);
+  if (slide) osc.frequency.exponentialRampToValueAtTime(slide, t + length);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + length);
+  osc.connect(g).connect(master);
+  osc.start(t); osc.stop(t + length + 0.02);
+}
+
+// A burst of filtered noise: drums, thunder, bubbling lava
+function hiss(length, vol, cutoff, delay = 0) {
+  if (!audio) return;
+  const t = audio.currentTime + delay, src = audio.createBufferSource();
+  const filter = audio.createBiquadFilter(), g = audio.createGain();
+  src.buffer = noise;
+  filter.type = "lowpass"; filter.frequency.value = cutoff;
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + length);
+  src.connect(filter).connect(g).connect(master);
+  src.start(t); src.stop(t + length);
+}
+
+let musicTimer, beat = 0, nextNote = 0, muted = false;
+
+function playStep() {
+  const stage = lava ? 2 : grim ? 1 : 0, tr = TRACKS[stage];
+  const len = 30 / tr.bpm, at = Math.max(0, nextNote - audio.currentTime);
+  const note = tr.lead[beat % tr.lead.length];
+  const root = tr.bass[Math.floor(beat / 8) % 4];
+  if (note != null) {
+    tone(freq(note), len * 1.6, tr.wave, tr.vol, at);
+    if (stage === 1) tone(freq(note + 12), len * 2, "sine", 0.025, at + len * 1.5);   // eerie echo
+  }
+  if (stage === 2 || beat % 2 === 0)
+    tone(freq(root + (stage === 0 && beat % 4 === 2 ? 7 : 0)), len * 0.9, "triangle", 0.14, at);
+  if (stage === 0 && beat % 2) hiss(0.04, 0.03, 8000, at);                            // soft hat
+  if (stage === 1 && beat % 16 === 0) tone(freq(root - 12), len * 14, "sine", 0.12, at); // drone
+  if (stage === 2) {
+    if (beat % 4 === 0) tone(130, 0.14, "sine", 0.3, at, 40);                         // kick
+    if (beat % 4 === 2) hiss(0.12, 0.12, 2500, at);                                   // snare
+    if (beat % 11 === 5) tone(90 + Math.random() * 80, 0.12, "sine", 0.1, at, 320);   // lava bubble
+  }
+  nextNote += len;
+  beat++;
+}
+
+function startMusic() {
+  stopMusic();
+  if (!audio) return;
+  beat = 0;
+  nextNote = audio.currentTime + 0.05;
+  musicTimer = setInterval(() => {
+    if (nextNote < audio.currentTime - 0.5) nextNote = audio.currentTime;   // after a pause
+    while (nextNote < audio.currentTime + 0.15) playStep();
+  }, 40);
+}
+function stopMusic() { clearInterval(musicTimer); }
+
+const sfx = {
+  click:  () => tone(520, 0.07, "square", 0.05, 0, 780),
+  crystal: n => [0, 4, 7, 12, 16].forEach((s, i) => tone(freq(12 + n + s), 0.18, "square", 0.06, i * 0.05)),
+  shield: () => tone(300, 0.45, "sine", 0.18, 0, 1200),
+  broke:  () => { hiss(0.3, 0.2, 6000); tone(900, 0.35, "square", 0.07, 0, 120); },
+  tick:   () => tone(1400, 0.05, "square", 0.05),
+  thunder: () => hiss(1.5, 0.3, 500),
+  win:    () => [3, 7, 10, 15, 10, 15, 19].forEach((n, i) => tone(freq(n), i === 6 ? 0.7 : 0.16, "square", 0.08, i * 0.13)),
+  lose:   () => [7, 6, 5, 4].forEach((n, i) => tone(freq(n - 12), i === 3 ? 0.8 : 0.24, "sawtooth", 0.07, i * 0.26))
+};
+document.addEventListener("visibilitychange", () => { if (audio) document.hidden ? audio.suspend() : audio.resume(); });
+function buzz() {
+  $("bar").classList.remove("buzz");
+  void $("bar").offsetWidth;                         // restarts the animation
+  $("bar").classList.add("buzz");
+  if (navigator.vibrate) navigator.vibrate(150);     // phones that support it
+  if (!audio) return;
+  const osc = audio.createOscillator(), vol = audio.createGain();
+  osc.type = "square";
+  osc.frequency.value = 110;
+  vol.gain.value = 0.08;                             // loudness
+  osc.connect(vol).connect(master);
+  osc.start();
+  osc.stop(audio.currentTime + 0.3);
+}
+$("bar").onanimationend = e => { if (e.target === $("bar")) $("bar").classList.remove("buzz"); };
+
+function heartHop() {
+  $("heart").classList.remove("hop");
+  void $("heart").getBoundingClientRect();           // restarts the animation
+  $("heart").classList.add("hop");
+}
+$("heart").onanimationend = () => $("heart").classList.remove("hop");
+
+// Turns the in-game monster art into a picture we can use anywhere on the page
+function monster(color) {
+  const c = document.createElement("canvas");
+  c.width = c.height = 14;
+  const g = c.getContext("2d");
+  const colors = { b: color, w: "#ffffff", k: "#141642" };
+  BUG.forEach((row, y) => [...row].forEach((p, x) => {
+    if (colors[p]) { g.fillStyle = colors[p]; g.fillRect(x, y, 1, 1); }
+  }));
+  return `<img class="pix" src="${c.toDataURL()}" alt="monster">`;
+}
+document.querySelectorAll(".mon").forEach(el => el.innerHTML = monster("#d96ba0"));
+
+// ===== CELEBRATION: fireworks when you win, falling ghosts when you lose =====
+let party;
+function addPiece(cls, left, top, text) {
+  const piece = document.createElement("i");
+  piece.className = cls;
+  piece.style.left = left + "%";
+  if (top !== null) piece.style.top = top + "%";
+  piece.textContent = text;
+  piece.onanimationend = () => piece.remove();
+  $("fx").appendChild(piece);
+  return piece;
+}
+
+function firework() {
+  const left = 10 + Math.random() * 80, top = 8 + Math.random() * 60;
+  const color = ["#ff5c9d", "#ffdc4d", "#6fe3ff", "#8dff7a", "#c59bff"][Math.floor(Math.random() * 5)];
+  for (let i = 0; i < 24; i++) {
+    const spark = addPiece("spark", left, top, ""), r = i % 2 ? 100 : 60;
+    spark.style.background = color;
+    spark.style.setProperty("--x", Math.cos(i * 0.262) * r + "px");
+    spark.style.setProperty("--y", Math.sin(i * 0.262) * r + "px");
+  }
+}
+
+function celebrateEnd(won) {
+  if (won) { firework(); party = setInterval(firework, 450); }
+  else party = setInterval(() => {
+    const piece = addPiece("drop", Math.random() * 90, null, "💔");
+    if (Math.random() < 0.5) piece.innerHTML = monster(HOMES[Math.floor(Math.random() * HOMES.length)][2]);
+  }, 300);
+}
+
+function stopParty() {
+  clearInterval(party);
+  $("fx").innerHTML = "";
+}
+
+// ===== START SCREEN SCENERY =====
+function drawScene() {
+  if (!document.body.classList.contains("home")) return;
+  const c = $("scene"), g = c.getContext("2d");
+  const W = c.width = Math.ceil(innerWidth / 3), H = c.height = Math.ceil(innerHeight / 3);
+  const time = performance.now() / 1000;
+  const rect = (color, x, y, w, h) => { g.fillStyle = color; g.fillRect(Math.round(x), Math.round(y), w, h); };
+  const circle = (color, x, y, r) => {
+    for (let j = -r; j <= r; j++) {
+      const half = Math.round(Math.sqrt(r * r - j * j));
+      rect(color, x - half, y + j, half * 2, 1);
+    }
+  };
+
+  for (let i = 0; i < 26; i++) {                     // twinkling sparkles
+    const x = (i * 47 + 9) % W, y = (i * 89 + 5) % H;
+    const r = Math.floor(time * 3 + i) % 3;
+    const color = ["#ffffff", "#ff9ee5", "#ffe97a"][i % 3];
+    rect(color, x - r, y, r * 2 + 1, 1);
+    rect(color, x, y - r, 1, r * 2 + 1);
+  }
+
+  circle("#ffe97a", W - 18, 16, 10);                 // crescent moon
+  circle("#141642", W - 13, 12, 9);
+
+  [[8, 14], [W - 46, 34]].forEach(([x, y]) => {      // drifting clouds
+    const cx = x + Math.sin(time / 2) * 3;
+    circle("#b79cff", cx + 6, y, 5);
+    circle("#b79cff", cx + 14, y - 3, 7);
+    circle("#b79cff", cx + 22, y, 5);
+    rect("#b79cff", cx + 2, y, 25, 6);
+  });
+
+  const ledge = (x, y, w) => {                       // grassy brick ledge
+    rect("#8a3f4f", x, y, w, H - y);
+    for (let j = y + 7; j < H; j += 6)
+      for (let i = x + (j % 4); i < x + w - 4; i += 9) rect("#5f2a3d", i, j, 6, 2);
+    rect("#8abe74", x, y, w, 5);
+    for (let i = x; i < x + w - 2; i += 5) rect("#a6ca87", i, y - 2, 3, 3);
+  };
+  const bush = (x, y) => {
+    circle("#3f9e8f", x, y - 4, 5);
+    circle("#5cc4a8", x + 6, y - 6, 6);
+    circle("#3f9e8f", x + 12, y - 3, 4);
+    rect("#ff9ecf", x + 16, y - 4, 3, 3);
+  };
+
+  const floor = H - 10, high = H - 26;
+  ledge(0, floor, W);
+  ledge(0, high, 34);
+  ledge(W - 28, high + 6, 28);
+
+  rect("#6b3a5e", 13, high - 16, 5, 16);             // blossom tree
+  circle("#9b5cd6", 9, high - 18, 8);
+  circle("#9b5cd6", 22, high - 18, 8);
+  circle("#b97ae8", 15, high - 25, 10);
+  circle("#ff9ecf", 11, high - 27, 4);
+
+  bush(38, floor);
+  bush(W - 52, floor);
+
+  const px = W - 18, py = high + 6;                  // crystal on a stone pillar
+  rect("#6f68b0", px - 6, py - 12, 13, 12);
+  rect("#8abe74", px - 8, py - 14, 17, 3);
+  const top = py - 30 + Math.sin(time * 2) * 2;
+  g.globalAlpha = 0.35; circle("#ff8fd0", px, Math.round(top) + 7, 11); g.globalAlpha = 1;
+  [2, 4, 6, 8, 8, 8, 8, 8, 8, 6, 4, 2].forEach((w, j) => {
+    rect("#ffb3e6", px - w / 2, top + j + 1, w, 1);
+    rect("#e255b0", px, top + j + 1, w / 2, 1);
+  });
+  rect("#ffffff", px - 2, top + 4, 1, 6);
+
+  requestAnimationFrame(drawScene);
+}
+
+// ===== GAME FLOW =====
+function start() {
+  setLayout();
+  setStage(0);
+  collected = 0; lives = LIVES; timeLeft = TIME_LIMIT;
+  resetPositions();
+  spawnGem();
+  spawnShield();
+  burst = null;
+  const Sound = window.AudioContext || window.webkitAudioContext;
+  if (Sound && !audio) {                             // browsers allow sound only after a tap
+    audio = new Sound();
+    master = audio.createGain();
+    master.gain.value = muted ? 0 : 1;
+    master.connect(audio.destination);
+    noise = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate);
+    const data = noise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  }
+  if (audio) audio.resume();
+  startMusic();
+  stopParty();
+  document.body.classList.remove("home");
+  $("screen").style.display = "none";
+  playing = true;
+  last = performance.now();
+  requestAnimationFrame(loop);
+}
+
+function loop(now) {
+  const dt = Math.min((now - last) / 1000, 0.05);
+  last = now;
+  update(dt);
+  draw();
+  if (playing) requestAnimationFrame(loop);
+}
+
+function end(won) {
+  playing = false;
+  stopMusic();
+  won ? sfx.win() : sfx.lose();
+  $("msg").innerHTML = won
+    ? `<p class="big win">YOU WIN!</p><p class="icon">🏆</p><br>9/9 crystals in ${(TIME_LIMIT - timeLeft).toFixed(1)}s<br>Won at ${new Date().toLocaleTimeString()}<br>Show this to the MLSC team`
+    : `<p class="big lose">YOU LOST!</p><p class="icon">${monster("#d96ba0")}</p><br>${timeLeft <= 0 ? "Time's up!" : "The ghosts got you!"}<br>You got ${collected} of ${TOTAL_GEMS} crystals`;
+  $("start").textContent = "PLAY AGAIN";
+  const showScreen = () => { $("screen").style.display = "flex"; celebrateEnd(won); };
+  if (!won) return setTimeout(showScreen, 100);
+  (function celebrate() {
+    draw();
+    if (performance.now() - burst.time < 1000) requestAnimationFrame(celebrate);
+    else showScreen();
+  })();
+}
+
+// ===== CONTROLS: keyboard, buttons, swipe =====
+// Avatar page: shown after pressing PLAY
+AVATARS.forEach(a => {
+  const c = document.createElement("canvas");
+  c.width = c.height = 7;
+  const g = c.getContext("2d");
+  a.art.forEach((row, y) => [...row].forEach((p, x) => {
+    if (a.colors[p]) { g.fillStyle = a.colors[p]; g.fillRect(x, y, 1, 1); }
+  }));
+  const b = document.createElement("button");
+  b.innerHTML = `<img src="${c.toDataURL()}" alt="">${a.name}`;
+  if (a === avatar) b.className = "on";
+  b.onclick = () => {
+    avatar = a;
+    document.querySelectorAll("#avatars button").forEach(o => o.className = o === b ? "on" : "");
+  };
+  $("avatars").appendChild(b);
+});
+$("start").onclick = () => { sfx.click(); stopParty(); $("pick").style.display = "flex"; };
+$("go").onclick = () => { $("pick").style.display = "none"; start(); sfx.click(); };
+$("mute").onclick = () => {
+  muted = !muted;
+  $("mute").textContent = muted ? "🔇" : "🔊";
+  if (master) master.gain.value = muted ? 0 : 1;
+};
+document.addEventListener("keydown", e => {
+  const keys = { ArrowUp:"up", ArrowDown:"down", ArrowLeft:"left", ArrowRight:"right", w:"up", s:"down", a:"left", d:"right" };
+  if (keys[e.key]) { wanted = keys[e.key]; e.preventDefault(); }
+});
+document.querySelectorAll("#pad button").forEach(b => b.onpointerdown = () => wanted = b.dataset.d);
+let sx, sy;
+document.addEventListener("touchstart", e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; });
+document.addEventListener("touchmove", e => {
+  const dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) return;
+  wanted = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
+  sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+});
+
+// ===== ANIMATED TREES: built only from small rectangles (pixel art) =====
+const treeCtx = $("trees").getContext("2d");
+const dot = (color, x, y, w = 1, h = 1) => {
+  treeCtx.fillStyle = color;
+  treeCtx.fillRect(Math.round(x), Math.round(y), w, h);
+};
+
+// A rounded clump of leaves made of pixel rows, with shadow and highlight
+function clump(x, y, r, [dark, mid, light]) {
+  const row = (color, cx, cy, size) => {
+    for (let j = -size; j <= size; j++) {
+      const half = Math.round(Math.sqrt(size * size - j * j) * 1.25);
+      dot(color, cx - half, cy + j, half * 2 + 1);
+    }
+  };
+  row(dark, x, y + 1, r);
+  row(mid, x - 1, y - 1, r - 1);
+  row(light, x - 2, y - 3, Math.max(1, r - 4));
+  for (let i = 0; i < r; i++) {                              // speckles for texture
+    dot(i % 2 ? light : dark, x - r + (i * 5) % (r * 2), y - r / 2 + (i * 3) % r, 2, 1);
+  }
+}
+
+function trunk(x, base, [dark, mid, light]) {
+  for (let n = 0; n < 28; n++) {
+    const bend = Math.round(Math.sin(n / 9) * 2), w = n < 3 ? 10 : n < 7 ? 7 : 5;
+    const left = x + bend - Math.floor(w / 2);
+    dot(mid, left, base - n - 1, w);
+    dot(dark, left, base - n - 1, 2);
+    if (n % 5 < 3) dot(light, left + w - 2, base - n - 1);
+  }
+  for (let k = 0; k < 9; k++) {                              // two branches
+    dot(mid, x - 2 - k, base - 24 - k, 2, 2);
+    dot(mid, x + 2 + k, base - 22 - k, 2, 2);
+  }
+}
+
+function cherryTree(x, base, time) {
+  const pinks = ["#d9609f", "#ff99cc", "#ffd0e8"];
+  trunk(x, base, ["#4f2a22", "#7d4634", "#a8684a"]);
+  [[-9,-32,7], [10,-31,7], [-3,-40,8], [7,-41,6], [1,-31,6]].forEach(([dx, dy, r], i) =>
+    clump(x + dx + Math.round(Math.sin(time * 1.6 + i)), base + dy, r, pinks));
+  for (let i = 0; i < 7; i++) {                              // falling petals
+    const fall = (time * 7 + i * 13) % 40;
+    dot(i % 2 ? "#ffd0e8" : "#ff99cc", x - 15 + (i * 11) % 30 + Math.sin(time * 2 + i) * 3, base - 36 + fall, 2, 1);
+  }
+}
+
+
+function glows(x, base, time, color) {                       // tiny sparkles now and then
+  for (let i = 0; i < 4; i++) {
+    const phase = (time * 0.6 + i * 0.27) % 1;
+    if (phase > 0.5) continue;
+    const gx = x - 16 + (i * 13) % 32, gy = base - 20 - (i * 17) % 30 - phase * 8;
+    dot(color, gx, gy);
+    if (phase > 0.15 && phase < 0.35) { dot(color, gx - 1, gy, 3, 1); dot(color, gx, gy - 1, 1, 3); }
+  }
+}
+
+function drawTrees() {
+  const c = $("trees");
+  const W = Math.ceil(innerWidth / 3), H = Math.ceil(innerHeight / 3);
+  if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+  c.style.width = W * 3 + "px"; c.style.height = H * 3 + "px";
+  treeCtx.clearRect(0, 0, W, H);                             // keeps the background see-through
+  const time = performance.now() / 1000;
+  if (grim) drawGrimAir(W, H, time);
+  else {
+    cherryTree(18, H - 17, time);
+    cherryTree(W - 19, H - 17, time);
+    glows(18, H - 17, time, "#fff3a0");
+    glows(W - 19, H - 17, time + 0.5, "#bff4ff");
+  }
+  requestAnimationFrame(drawTrees);
+}
+drawTrees();
+
+// ===== BACKGROUND: night sky, moon, clouds, trees and grass =====
+function drawBackground() {
+  const bg = $("bg"), g = bg.getContext("2d");
+  const W = bg.width = Math.ceil(innerWidth / 3);   // small canvas = chunky pixels
+  const H = bg.height = Math.ceil(innerHeight / 3);
+  bg.style.width = W * 3 + "px"; bg.style.height = H * 3 + "px";
+  const rect = (color, x, y, w, h) => { g.fillStyle = color; g.fillRect(x, y, w, h); };
+  const circle = (color, x, y, r) => {
+    for (let j = -r; j <= r; j++) {
+      const half = Math.round(Math.sqrt(r * r - j * j));
+      rect(color, x - half, y + j, half * 2, 1);
+    }
+  };
+
+  if (grim) return drawGrimSky(W, H, rect, circle, g);
+
+  const sky = g.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, "#0e1339");
+  sky.addColorStop(1, "#24225c");
+  rect(sky, 0, 0, W, H);
+
+  for (let i = 0; i < 60; i++) {                    // stars
+    const x = (i * 73) % W, y = (i * 131) % H;
+    rect(i % 3 ? "#ffffff" : "#ff9ee5", x, y, 1, 1);
+    if (i % 9 === 0) { rect("#fff", x - 2, y, 5, 1); rect("#fff", x, y - 2, 1, 5); }
+  }
+
+  circle("#ffe97a", W - 16, 18, 9);                 // crescent moon
+  circle("#1a1f5e", W - 12, 15, 8);
+
+  [[14, 24], [W - 30, 55]].forEach(([x, y]) => {    // clouds
+    circle("#b79cff", x, y, 6);
+    circle("#b79cff", x + 8, y - 3, 8);
+    circle("#b79cff", x + 17, y, 6);
+    rect("#b79cff", x - 5, y, 28, 6);
+  });
+
+  rect("#8a3f4f", 0, H - 16, W, 16);                // soil and grass
+  rect("#8abe74", 0, H - 18, W, 5);
+  for (let x = 0; x < W; x += 6) {
+    rect("#a6ca87", x, H - 20, 3, 3);
+    rect("#6b2f45", x + 2, H - 8, 3, 2);
+  }
+}
+drawBackground();
+addEventListener("resize", drawBackground);
+
+drawScene();
+
+// Show the maze behind the start screen
+setLayout();
+collected = 0; lives = LIVES; timeLeft = TIME_LIMIT;
+resetPositions(); safeTime = 0; spawnGem(); draw();
+</script>
+</body>
+</html>
