@@ -1,0 +1,10 @@
+#map{position:fixed;right:14px;bottom:11svh;width:clamp(150px,22vw,280px);height:auto;border:2px solid #ae9552;border-radius:6px;background:#06201ce0;pointer-events:none;z-index:1;display:none;image-rendering:pixelated}
+#blur{position:fixed;left:14px;bottom:11svh;z-index:2;font-size:12px;padding:8px 10px;border:2px solid #ae9552;border-radius:4px;background:#082923dc;display:none}
+.playing #map,.playing #blur{display:block}
+#banner,#pop{position:fixed;left:0;right:0;text-align:center;pointer-events:none;font-weight:900;z-index:1;text-shadow:0 4px #100829,0 0 14px #000}
+#banner{top:24svh;font-size:clamp(44px,11svh,110px)}
+#pop{top:39svh;font-size:clamp(16px,3.4svh,30px);color:#fff}
+body:not(.playing) #banner,body:not(.playing) #pop{display:none}
+body:not(.playing) main{background:radial-gradient(circle,#001917e8,#032521b0 60%,#04232355)}
+@media(max-width:740px) and (orientation:portrait){#map{top:12svh;bottom:auto;right:10px;width:46vw}#blur{bottom:19svh}}
+@media(max-height:500px){#map{width:150px;bottom:10svh}}

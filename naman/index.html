@@ -1,0 +1,12 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Naman's Space Runners | Pixel Panic</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<canvas id="scene"></canvas>
+<header><button id="best" aria-label="Local leaderboard"><svg viewBox="0 0 24 24"><path d="M6 3H18V9Q18 15 12 16Q6 15 6 9ZM6 5H2Q2 12 7 12M18 5H22Q22 12 17 12M12 16V21M7 21H17"/></svg><span>BEST <b id="record"></b></span></button>
+<button id="pause" aria-label="Pause" hidden>Ⅱ</button><button class="icon" id="sound" aria-label="Sound settings"></button></header>
+<main id="screen"></main>
+<div id="hud" hidden><span id="clock"></span><div id="loot"><canvas id="bag" width="76" height="60"></canvas><span id="count"></span></div><span id="points"></span></div>
+<footer hidden><span id="level"></span><button id="ability"></button></footer>
+<dialog></dialog>
+<script src="js/maze.js"></script><script src="js/state.js"></script><script src="js/audio2d.js"></script><script src="js/player.js"></script><script src="js/enemies.js"></script><script src="js/engine.js"></script><script src="assets/art.js"></script><script src="assets/temple.js"></script><script src="js/render.js"></script><script src="js/ui.js"></script>
+</body></html>
+
