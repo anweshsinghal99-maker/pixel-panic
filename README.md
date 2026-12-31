@@ -22,8 +22,10 @@ space version
 
 ## Pixel Panic 3D for Windows
 
-[Download the Windows builds](https://github.com/anweshsinghal99-maker/pixel-panic/releases/tag/unity-windows-v0.1.0)
+[Download Pixel Panic Arcade for Windows x64](https://github.com/anweshsinghal99-maker/pixel-panic/releases/download/unity-windows-v0.2.0/Pixel-Panic-Arcade-Windows-x64.zip)
 
-Choose **Classic — Jade Temple** or **Cyber — Skyline Circuit**. Extract the entire ZIP, keep the extracted files together, and open the game executable. Unity does not need to be installed.
+Extract the entire ZIP and open **Pixel Panic.exe**. Keep the extracted files together. Unity is not required.
 
-Collect nine gems within 60 seconds. Use W or Up to start running, A/D or the left/right arrows to turn, and S or Down to reverse. Press M to resize the radar and P or Escape to pause.
+Choose Classic, Cyber, Glitch, or Shadow from one menu. Collect nine gems in 60 seconds. Enemy chases speed up at 30 seconds, and red fog reduces visibility during the final 15 seconds.
+
+Use W or Up to run, A/D or Left/Right to turn, and S or Down to reverse. Press Space for Glitch or Shadow's ability, M to resize the radar, and P or Escape to pause.
