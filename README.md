@@ -22,7 +22,7 @@ space version
 
 ## Pixel Panic 3D for Windows
 
-[Download Pixel Panic Arcade for Windows x64](https://github.com/anweshsinghal99-maker/pixel-panic/releases/download/unity-windows-v0.2.0/Pixel-Panic-Arcade-Windows-x64.zip)
+[Download Pixel Panic Arcade for Windows x64](https://github.com/anweshsinghal99-maker/pixel-panic/releases/download/unity-windows-v0.2.1/Pixel-Panic-Arcade-v0.2.1-Windows-x64.zip)
 
 
 Use W or Up to run, A/D or Left/Right to turn, and S or Down to reverse. Press Space for Glitch or Shadow's ability, M to resize the radar, and P or Escape to pause.
